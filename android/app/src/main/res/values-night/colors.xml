@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark launch background = AppColors.darkColors.bg in lib/main.dart. -->
+    <color name="app_background">#0A0B0D</color>
+
+    <!-- Home-screen widget = AppColors.darkColors. -->
+    <color name="widget_bg">#131518</color>
+    <color name="widget_line">#14FFFFFF</color>
+    <color name="widget_text">#F2F3F5</color>
+    <color name="widget_text_dim">#B8F2F3F5</color>
+    <color name="widget_hot">#FF6B4A</color>
+    <color name="widget_cold">#6CC4FF</color>
+    <color name="widget_normal">#4ADE9B</color>
+    <color name="widget_off">#8CF2F3F5</color>
+</resources>

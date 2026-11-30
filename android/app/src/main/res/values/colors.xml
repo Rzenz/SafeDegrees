@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light launch background = AppColors.lightColors.bg in lib/main.dart.
+         values-night/colors.xml holds the dark one, so launch matches the
+         phone's appearance with no flash. -->
+    <color name="app_background">#F2F4F7</color>
+
+    <!-- Home-screen widget = AppColors.lightColors. -->
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_line">#17101418</color>
+    <color name="widget_text">#101418</color>
+    <color name="widget_text_dim">#C7101418</color>
+    <color name="widget_hot">#C93F22</color>
+    <color name="widget_cold">#1A72BF</color>
+    <color name="widget_normal">#0B7F52</color>
+    <color name="widget_off">#9E101418</color>
+</resources>
