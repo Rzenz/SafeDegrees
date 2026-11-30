@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="SafeDegrees: water temperature alarm. Gauge reading 29.9 degrees Celsius, Normal.">
+  <defs>
+    <radialGradient id="glow" cx="0.791" cy="0.505" r="0.42">
+      <stop offset="0" stop-color="#4ADE9B" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#4ADE9B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A2E34"/>
+      <stop offset="1" stop-color="#15171A"/>
+    </linearGradient>
+    <clipPath id="card"><rect width="1280" height="420" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="1280" height="420" fill="#0A0B0D"/>
+    <rect width="1280" height="420" fill="url(#glow)"/>
+    <rect x="0.5" y="0.5" width="1279" height="419" rx="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.08"/>
+  </g>
+  <text x="80" y="128" font-family="'Sora','Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="17" font-weight="600" letter-spacing="3.5" fill="#4ADE9B">ESP32  ·  DS18B20  ·  FLUTTER</text>
+  <text x="76" y="222" font-family="'Sora','Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="92" font-weight="700" letter-spacing="-2.5"><tspan fill="#4ADE9B">Safe</tspan><tspan fill="#F2F3F5">Degrees</tspan></text>
+  <text font-family="'Sora','Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="26" fill="#A3AAB3">
+    <tspan x="80" y="278">Water temperature alarm. A Bluetooth speaker says</tspan>
+    <tspan x="80" y="314">“It’s hot!” or “It’s cold!” and your phone rings.</tspan>
+  </text>
+  <line x1="924.3" y1="299.7" x2="905.9" y2="318.1" stroke="#6CC4FF" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="908.9" y1="280.9" x2="887.3" y2="295.3" stroke="#6CC4FF" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="897.4" y1="259.5" x2="873.4" y2="269.4" stroke="#6CC4FF" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="890.4" y1="236.2" x2="864.9" y2="241.3" stroke="#6CC4FF" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="888.0" y1="212.0" x2="862.0" y2="212.0" stroke="#6CC4FF" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="890.4" y1="187.8" x2="864.9" y2="182.7" stroke="#6CC4FF" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="897.4" y1="164.5" x2="873.4" y2="154.6" stroke="#69C6F7" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="908.9" y1="143.1" x2="887.3" y2="128.7" stroke="#59D3C6" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="924.3" y1="124.3" x2="905.9" y2="105.9" stroke="#4ADE9B" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="943.1" y1="108.9" x2="928.7" y2="87.3" stroke="#4ADE9B" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="964.5" y1="97.4" x2="954.6" y2="73.4" stroke="#4ADE9B" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="987.8" y1="90.4" x2="982.7" y2="64.9" stroke="#4ADE9B" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="1012.0" y1="88.0" x2="1012.0" y2="62.0" stroke="#4ADE9B" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="1036.2" y1="90.4" x2="1041.3" y2="64.9" stroke="#4ADE9B" stroke-width="9" stroke-linecap="round" opacity="1"/><line x1="1059.5" y1="97.4" x2="1069.4" y2="73.4" stroke="#4ADE9B" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1080.9" y1="108.9" x2="1095.3" y2="87.3" stroke="#4ADE9B" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1099.7" y1="124.3" x2="1118.1" y2="105.9" stroke="#4ADE9B" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1115.1" y1="143.1" x2="1136.7" y2="128.7" stroke="#98AC78" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1126.6" y1="164.5" x2="1150.6" y2="154.6" stroke="#F07551" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1133.6" y1="187.8" x2="1159.1" y2="182.7" stroke="#FF6B4A" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1136.0" y1="212.0" x2="1162.0" y2="212.0" stroke="#FF6B4A" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1133.6" y1="236.2" x2="1159.1" y2="241.3" stroke="#FF6B4A" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1126.6" y1="259.5" x2="1150.6" y2="269.4" stroke="#FF6B4A" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1115.1" y1="280.9" x2="1136.7" y2="295.3" stroke="#FF6B4A" stroke-width="9" stroke-linecap="round" opacity="0.28"/><line x1="1099.7" y1="299.7" x2="1118.1" y2="318.1" stroke="#FF6B4A" stroke-width="9" stroke-linecap="round" opacity="0.28"/>
+  <polygon points="1050.7,96.3 1053.2,114.0 1038.1,108.9" fill="#F2F3F5"/>
+  <circle cx="1012" cy="212" r="100" fill="url(#ring)"/>
+  <circle cx="1012" cy="212" r="86" fill="#111316" stroke="#4ADE9B" stroke-opacity="0.55" stroke-width="2"/>
+  <text x="1012" y="190" text-anchor="middle" font-family="'Sora','Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="18" font-weight="600" fill="#4ADE9B">✓ Normal</text>
+  <text x="1012" y="236" text-anchor="middle" font-family="'SF Mono','Menlo','Consolas',monospace" font-size="44" font-weight="700" fill="#F2F3F5">29.9°C</text>
+  <text x="915" y="350" text-anchor="middle" font-family="'Sora','Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="2" fill="#6CC4FF">COLD</text>
+  <text x="1109" y="350" text-anchor="middle" font-family="'Sora','Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="2" fill="#FF6B4A">HOT</text>
+</svg>

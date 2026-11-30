@@ -11,7 +11,7 @@
 | 1. Arduino setup | ✅ Done by Claude with **arduino-cli** (same boards + libraries folders Arduino IDE 2 uses) |
 | 2. Connect the ESP32 | ✅ Port `/dev/cu.usbserial-1130` · chip **ESP32-D0WD-V3 rev 3.1** (classic ESP32, Wi-Fi + Bluetooth ✓) |
 | 3. Sensor test | ✅ Uploaded · `Sensors found: 1` · address `28-25-C2-4A-C3-23-06-E7` (DS18B20) · power normal · **29.9 °C** steady · ⏳ **your turn:** cold water, then warm water |
-| 4. Full firmware | ✅ Uploaded · joins your home WiFi **DE_LEON_2.4G** at `192.168.101.23` (TempAlarm hotspot stays on as backup) · ⏳ `speaker:no` (disconnect Bose from the Mac, put it in pairing mode) |
+| 4. Full firmware | ✅ Uploaded · joins your home WiFi (from `wifi_secrets.h`) at `192.168.101.23` (TempAlarm hotspot stays on as backup) · ⏳ `speaker:no` (disconnect Bose from the Mac, put it in pairing mode) |
 | 5. App + hardware | ✅ App on the Mac's simulator shows **Live 29.9 °C** from the real sensor over home WiFi · ⏳ install on both phones, then the HOT / COLD water tests |
 
 **What's installed on this Mac**
@@ -117,7 +117,7 @@ Arduino IDE needs each `.ino` inside a folder with the same name. Keep that stru
 **Done when:** temperature prints every 2 s and `speaker:yes`.
 
 ## Step 5: Test the app with the hardware
-1. Phone: stay on your **home WiFi** (`DE_LEON_2.4G`), the same one the sensor joined. Internet keeps
+1. Phone: stay on your **home WiFi**, the same one the sensor joined. Internet keeps
    working. (Away from home WiFi: join **TempAlarm** / **12345678** instead; on Android choose
    **Stay connected** when it says "no internet".)
 2. Run the app: `flutter run` (phone connected by USB, or install the APK).

@@ -85,7 +85,8 @@ in `firmware/esp32_temp_alarm/` (Arduino IDE requires the folder name to match t
 ```
 tempsens_app/                         # Flutter project = workspace root
 ├── CLAUDE.md                         # this file
-├── README.md
+├── README.md                         # GitHub page: banner, download/update link, screenshots
+├── .github/workflows/release.yml     # push to main → signed APK → newest GitHub Release
 ├── pubspec.yaml                      # deps: http, sqflite, path, audioplayers
 ├── analysis_options.yaml
 ├── lib/
@@ -109,12 +110,15 @@ tempsens_app/                         # Flutter project = workspace root
 ├── test/
 │   └── widget_test.dart              # app tests (10, incl. sound files exist + welcome length)
 ├── docs/
+│   ├── banner.svg                    # README header (drawn gauge)
+│   ├── screenshots/                  # README screenshots
 │   └── schematic.png / .svg          # wiring diagram
 └── firmware/
     └── esp32_temp_alarm/             # open THIS folder's .ino in Arduino IDE
         ├── esp32_temp_alarm.ino      # ESP32 firmware
         ├── voice_hot.h               # HOT voice clip (placeholder beeps until recorded)
         ├── voice_cold.h              # COLD voice clip (placeholder beeps until recorded)
+        ├── wifi_secrets.example.h    # template; copy to wifi_secrets.h (git-ignored, never commit it)
         └── wav2h.py                  # converts recorded WAV → voice_*.h
 ```
 - Flutter ignores the `firmware/` folder, so it does not affect the app build; `analysis_options.yaml`
@@ -270,6 +274,18 @@ in `onOpen`, so older installs get it). It stores the theme choice.
   `settings` table and read before the first frame. Native launch screens follow the phone's
   appearance (Android `values/` + `values-night/colors.xml`, iOS `LaunchBackground` color asset).
 
+## Releases (Android APK)
+- Push to `main` → `.github/workflows/release.yml` (analyze, test, signed `flutter build apk --release`)
+  → GitHub Release `v1.0.<run>` with asset `SafeDegrees.apk`. Docs/firmware/Markdown-only pushes skip it.
+- Install + update link (README): `https://github.com/Rzenz/SafeDegrees/releases/latest/download/SafeDegrees.apk`.
+  Needs a **public** repo; private release assets need a GitHub login.
+- Updates install over the old app because: same app ID **`com.safedegrees.app`** (never change it),
+  same release key, higher version code (= GitHub run number).
+- Release key: `~/.safedegrees/safedegrees-release.jks` (alias `safedegrees`), locally via
+  `android/key.properties` (git-ignored). CI secrets: `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Losing the key = users
+  must uninstall to get new versions. Without `key.properties` release builds fall back to the debug key.
+
 ## Firmware settings (top of the .ino)
 `SPEAKER_NAME` (default only, until a speaker is picked in the app), `AP_SSID`, `AP_PASS`,
 `SENSOR_PIN` (4), `LED_PIN` (2), `hotThreshold`, `coldThreshold`, `HYSTERESIS`, `ALERT_REPEAT_MS`,
@@ -325,7 +341,8 @@ App settings: `espUrl` in `main.dart`; `flutter run --dart-define=DEMO=true` sta
 - [x] AndroidManifest permissions added (INTERNET, VIBRATE, cleartext)
 - [x] `test/widget_test.dart` rewritten (15 tests pass, incl. light theme, theme crossfade, 320-pt phone layout, segment display, widget snapshot)
 - [x] Background alarms + notifications + "app closed" warning + Android home-screen widget (code done)
-- [ ] Android/iOS build with the new native code (blocked: disk full during the Gradle build)
+- [x] Android/iOS build with the new native code
+- [x] README + automatic signed APK releases (`release.yml`); repo secrets + public repo still to do by the owner
 - [x] `flutter analyze` passes
 - [ ] Firmware compiled in Arduino IDE (no Arduino toolchain on the dev machine yet)
 - [ ] Firmware uploaded and tested on real ESP32
