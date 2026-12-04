@@ -11,14 +11,24 @@
     :root {
       --bg:#0a0b0d; --card:#14171c; --card2:#0d1014; --border:#232832;
       --text:#f3f4f6; --muted:#9ca3af; --ok:#4ade80; --hot:#fb7185; --cold:#38bdf8; --accent:#2563eb;
+      --shadow:0 12px 32px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.35);
     }
     body.light {
       --bg:#f3f5f8; --card:#ffffff; --card2:#f8fafc; --border:#e2e8f0;
       --text:#0f172a; --muted:#64748b; --ok:#16a34a; --hot:#e11d48; --cold:#0284c7; --accent:#2563eb;
+      --shadow:0 10px 28px rgba(15,23,42,.08), 0 2px 6px rgba(15,23,42,.04);
     }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:18px; transition:background .2s,color .2s; }
-    .wrap { max-width:600px; margin:0 auto; display:grid; gap:14px; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:24px 18px; min-height:100vh; display:flex; align-items:center; justify-content:center; transition:background .2s,color .2s; }
+    .layout { width:100%; max-width:1280px; margin:0 auto; display:grid; grid-template-columns:280px minmax(0,580px) 280px; gap:20px; align-items:start; justify-content:center; }
+    .wrap { width:100%; display:grid; gap:14px; }
+    .side { display:grid; gap:14px; }
+    @media (max-width: 1080px) {
+      body { align-items:flex-start; }
+      .layout { grid-template-columns:minmax(0,600px); }
+      .side-left { order:2; }
+      .side-right { order:3; }
+    }
     .head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
     .brand { display:flex; align-items:center; gap:10px; }
     .brand h1 { margin:0; font-size:20px; letter-spacing:-.02em; }
@@ -28,7 +38,13 @@
     .pill.demo { background:rgba(250,204,21,.15); border-color:rgba(250,204,21,.35); color:#eab308; }
     .icon-btn { padding:6px 11px; font-size:12px; border-radius:999px; background:var(--card); color:var(--text); border:1px solid var(--border); cursor:pointer; font-weight:600; }
     .icon-btn.on { background:rgba(37,99,235,.2); border-color:#3b82f6; color:#60a5fa; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; box-shadow:var(--shadow); }
+    .side h2 { margin:0 0 10px; font-size:15px; letter-spacing:-.01em; }
+    .side p { margin:0 0 10px; font-size:13px; line-height:1.55; color:var(--muted); }
+    .side ul { margin:0; padding-left:18px; font-size:13px; line-height:1.65; color:var(--muted); }
+    .team-list { list-style:none !important; padding:0 !important; display:grid; gap:8px; }
+    .team-item { padding:8px 11px; border-radius:10px; background:var(--card2); border:1px solid var(--border); font-size:13px; font-weight:600; color:var(--text); }
+    .ack { margin-top:12px !important; padding:10px 12px; border-radius:10px; background:var(--card2); border:1px solid var(--border); font-size:12.5px; color:var(--text) !important; }
     .banner { display:none; justify-content:space-between; align-items:center; gap:12px; padding:12px 16px; border-radius:12px; font-weight:700; font-size:14px; }
     .banner.HOT { display:flex; background:rgba(251,113,133,.18); border:1px solid rgba(251,113,133,.45); color:var(--hot); }
     .banner.COLD { display:flex; background:rgba(56,189,248,.18); border:1px solid rgba(56,189,248,.45); color:var(--cold); }
@@ -65,7 +81,22 @@
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <div class="layout">
+    <aside class="side side-left">
+      <div class="card">
+        <h2>About SafeDegrees</h2>
+        <p><b>SafeDegrees</b> is an IoT water temperature monitoring and alarm system powered by an ESP32 and a waterproof DS18B20 sensor probe.</p>
+        <ul>
+          <li><b>Live Monitoring:</b> Tracks real-time water temperature over local Wi-Fi and cloud sync.</li>
+          <li><b>Smart Alerts:</b> Triggers HOT and COLD alarms with hysteresis to prevent false triggers.</li>
+          <li><b>Multi-Device Audio:</b> Rings on your phone app, web browser, or paired Bluetooth speaker.</li>
+          <li><b>Event Logging:</b> Records threshold transitions and live trend history.</li>
+        </ul>
+        <p class="ack">Built using the knowledge we gained from our instructor, <b>Ms. Virginia Verdun</b>.</p>
+      </div>
+    </aside>
+
+    <main class="wrap">
     <div class="head">
       <div class="brand">
         <img src="/favicon.png" alt="" width="28" height="28" style="border-radius:6px">
@@ -153,6 +184,22 @@
         </p>
       </div>
     </div>
+    </main>
+
+    <aside class="side side-right">
+      <div class="card">
+        <h2>Project Team</h2>
+        <p>Designed and developed by:</p>
+        <ul class="team-list">
+          <li class="team-item">Rozencrantz G. Oñada</li>
+          <li class="team-item">Lexton Norail Ragasa</li>
+          <li class="team-item">Marnol Jay Tolo</li>
+          <li class="team-item">Erickson Tiu</li>
+          <li class="team-item">Arlindo Mayor</li>
+          <li class="team-item">Lurinylle Clark Ardiente</li>
+        </ul>
+      </div>
+    </aside>
   </div>
 
   <script>
