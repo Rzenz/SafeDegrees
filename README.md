@@ -3,6 +3,8 @@
 </p>
 
 <p align="center">
+  <a href="https://safedegrees.onrender.com/"><img src="https://img.shields.io/badge/Live%20Web-SafeDegrees-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=0A0B0D" alt="Open Live Web Dashboard" height="40"></a>
+  &nbsp;
   <a href="https://github.com/Rzenz/SafeDegrees/releases/latest/download/SafeDegrees.apk"><img src="https://img.shields.io/badge/Download-Android%20APK-4ADE9B?style=for-the-badge&logo=android&logoColor=white&labelColor=0A0B0D" alt="Download the Android APK" height="40"></a>
   &nbsp;
   <a href="https://github.com/Rzenz/SafeDegrees/releases"><img src="https://img.shields.io/github/v/release/Rzenz/SafeDegrees?style=for-the-badge&label=Latest&color=1C1F23&labelColor=0A0B0D" alt="Latest version" height="40"></a>
@@ -14,13 +16,13 @@
   <img src="https://img.shields.io/badge/Flutter-3.44-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter 3.44">
   <img src="https://img.shields.io/badge/ESP32-WROOM--32-E7352C?style=flat-square&logo=espressif&logoColor=white" alt="ESP32-WROOM-32">
   <img src="https://img.shields.io/badge/Sensor-DS18B20-6CC4FF?style=flat-square" alt="DS18B20 sensor">
-  <img src="https://img.shields.io/badge/Cloud-none-4ADE9B?style=flat-square" alt="No cloud">
+  <img src="https://img.shields.io/badge/Cloud-Render%20%2B%20Supabase-4ADE9B?style=flat-square" alt="Render and Supabase">
 </p>
 
 <p align="center">
-  <b>SafeDegrees</b> watches the water in a tank, aquarium or pond with a waterproof probe.<br>
-  When it gets too hot or too cold, a Bluetooth speaker says so out loud and your phone rings,<br>
-  even with the app in your recent apps. No cloud account, no subscription.
+  <b>SafeDegrees</b> watches water temperature with a waterproof DS18B20 probe and an ESP32.<br>
+  When it gets too hot or too cold, your phone app, web browser, and paired Bluetooth speaker alert you,<br>
+  both on local Wi-Fi and remotely via the cloud dashboard.
 </p>
 
 ---
@@ -87,8 +89,9 @@
 | **Home-screen widget** | Android widget with the temperature and status, updated every 2 seconds. |
 | **History** | Every HOT, COLD and back-to-normal event is saved on the phone (SQLite) with the time. |
 | **Your limits** | Set the cold and hot limits in the app (default 20 °C and 35 °C). |
-| **Works offline** | The ESP32 joins your home WiFi and also runs its own `TempAlarm` hotspot. The app finds it either way. |
-| **Light and dark** | Follows your phone, or pick one in Settings. |
+| **Works locally & remotely** | Connects directly on home Wi-Fi (`tempalarm.local` / UDP) and automatically falls back to the cloud (`safedegrees.onrender.com`) when away. |
+| **Web dashboard** | Live arc gauge, 2-minute trend chart, event filters, browser sound alerts, light/dark mode, and Demo mode. |
+| **Light and dark** | Toggle on the web or follow your phone theme in the app. |
 
 ---
 
@@ -98,14 +101,15 @@
 flowchart LR
     P["DS18B20 probe<br/>(in the water)"] -- "1-Wire · GPIO 4" --> E["ESP32-WROOM-32<br/>HOT / COLD / NORMAL"]
     E -- "Bluetooth A2DP" --> S["Bluetooth speaker<br/>spoken alarm"]
-    E <-- "WiFi · HTTP/JSON" --> A["SafeDegrees app<br/>phone buzzer"]
-    A --> D[("SQLite<br/>history")]
-    A --> W["Home-screen<br/>widget"]
+    E <-- "WiFi · HTTP/JSON" --> A["SafeDegrees App<br/>phone buzzer & SQLite"]
+    E -- "HTTPS /api/ingest" --> C["Cloud Server (Render)<br/>+ Supabase Postgres"]
+    C <--> W["Web Dashboard<br/>laptop/browser audio"]
+    C <--> A
 ```
 
 1. The ESP32 reads the probe every 2 s and decides **HOT** (≥ hot limit), **COLD** (≤ cold limit) or **NORMAL**, with 0.5 °C hysteresis so it doesn't flicker at the edge.
-2. On HOT or COLD it plays the voice clip on the speaker right away and every 30 s after.
-3. The app polls `/data` every 2 s, rings the phone on a change, and copies new events into its database.
+2. When connected to Wi-Fi, the ESP32 pushes live readings to the Cloud Server (`POST /api/ingest`) every 4 s and saves events to Supabase Postgres.
+3. Both the **Web Dashboard** and **Android App** show live readings, play alarm audio on `HOT` / `COLD`, and let you adjust thresholds (`/set`).
 
 ---
 
@@ -133,19 +137,49 @@ flowchart LR
 
 ---
 
-## Set up the sensor
+## How to use
 
-1. **Home WiFi (optional).** Copy `firmware/esp32_temp_alarm/wifi_secrets.example.h` to `wifi_secrets.h` in the same folder and fill in your 2.4 GHz network. Git ignores that file, so your password stays on your computer. Skip this step and the ESP32 runs only its `TempAlarm` hotspot (password `12345678`).
-2. **Libraries.** Install `OneWire` (Paul Stoffregen), `DallasTemperature` (Miles Burton) and [`ESP32-A2DP`](https://github.com/pschatzmann/ESP32-A2DP).
-3. **Upload** `firmware/esp32_temp_alarm/esp32_temp_alarm.ino` with partition scheme **Huge APP (3MB No OTA/1MB SPIFFS)**:
+### 1. Set up the ESP32 Wi-Fi
+1. Power on the ESP32. On first boot (or if its saved Wi-Fi isn't reachable), it opens an open setup hotspot named **`SafeDegrees-Setup`**.
+2. Connect your phone or laptop to **`SafeDegrees-Setup`** (no password). A captive-portal page opens automatically (or browse to `http://192.168.4.1`).
+3. Tap **Rescan 2.4GHz Wi-Fi**, pick your router or 2.4 GHz phone hotspot, enter the password, and optionally enter your **Cloud Website URL** (e.g. `https://safedegrees.onrender.com`) and **Device Key**.
+4. Tap **Save & Connect**.
+   - **To change Wi-Fi later:** Visit `http://<esp-ip>/wifi` or `http://tempalarm.local/wifi`, hold the onboard **BOOT** button (`GPIO 0`) for 3 seconds, or send `RESET_WIFI` / `WIFI:ssid,pass` over USB Serial (`115200` baud).
+
+### 2. Use the Web Dashboard
+1. Open **[https://safedegrees.onrender.com](https://safedegrees.onrender.com/)** on any laptop or phone browser.
+2. Click **Enable Sound** in the top bar once so your browser allows alarm audio on `HOT`, `COLD`, and back-to-`NORMAL` transitions.
+3. Use the tabs:
+   - **Monitor:** Live temperature gauge, status pill (`NORMAL` / `HOT` / `COLD`), and **Silence** banner when ringing.
+   - **History & Chart:** Live 2-minute temperature trend chart and filterable event log (`All`, `Hot`, `Cold`, `Normal`).
+   - **Settings:** Adjust **Hot** and **Cold** limits and click **Save** (the ESP32 syncs them on its next push).
+4. Click **Demo** in the top bar to preview simulated `NORMAL` → `HOT` → `COLD` states and **Test Hot / Test Cold / Test Normal** sounds without a sensor; click **Exit demo** to return to live mode.
+
+### 3. Use the Android App
+1. Install **`SafeDegrees.apk`** from [Releases](https://github.com/Rzenz/SafeDegrees/releases/latest/download/SafeDegrees.apk) and allow notifications.
+2. On the same Wi-Fi, the app discovers the ESP32 automatically (`tempalarm.local` or UDP broadcast). When you're away on mobile data, it automatically switches to `https://safedegrees.onrender.com`.
+3. If the sensor is offline, tap **Preview with demo data** to test the UI, and tap **Exit demo** in the header whenever you want to return to live discovery.
+
+---
+
+## Set up the ESP32 firmware (from source)
+
+1. **Libraries:** Install `OneWire` (Paul Stoffregen), `DallasTemperature` (Miles Burton), and [`ESP32-A2DP`](https://github.com/pschatzmann/ESP32-A2DP).
+2. **Upload** `firmware/esp32_temp_alarm/esp32_temp_alarm.ino` with partition scheme **Huge APP (3MB No OTA/1MB SPIFFS)**:
 
    ```bash
-   arduino-cli compile --upload -p /dev/cu.usbserial-XXXX \
+   arduino-cli compile --upload -p COM13 \
      --fqbn esp32:esp32:esp32:PartitionScheme=huge_app,UploadSpeed=115200 \
      firmware/esp32_temp_alarm
    ```
 
-4. **Pair the speaker.** Put it in pairing mode, then in the app tap the Bluetooth button and pick it.
+<details>
+<summary><b>Cloud Deployment (Render + Supabase)</b></summary>
+<br>
+
+- The backend and web dashboard live in `cloud/` (`server.js` + `public/index.html`) and deploy via `render.yaml` (`Root Directory: cloud`, `Build: npm install`, `Start: npm start`).
+- Set `SUPABASE_DATABASE_URL` to your Supabase Postgres pooler URI (auto-creates `safedegrees_state` and `safedegrees_events` on startup) and optionally `DEVICE_INGEST_KEY`.
+</details>
 
 <details>
 <summary><b>ESP32 HTTP API</b></summary>
@@ -208,6 +242,9 @@ Phones install a new APK over the old one only when both have the same app ID (`
 
 ```
 lib/main.dart                     the whole Flutter app
+cloud/server.js                   Node/Express API + Supabase Postgres persistence
+cloud/public/index.html           Web dashboard (gauge, chart, audio alerts, demo mode)
+render.yaml                       Render Blueprint for cloud deployment
 android/app/src/main/kotlin/      background service and home-screen widget
 ios/Runner/AppDelegate.swift      "alarms are off" notification on iPhone
 firmware/esp32_temp_alarm/        ESP32 firmware (open the .ino in Arduino IDE)
@@ -215,6 +252,17 @@ assets/sounds/                    alarm and voice clips
 docs/                             banner, screenshots, wiring diagram
 .github/workflows/release.yml     builds and publishes the APK
 ```
+
+## Team & Credits
+
+Developed using the knowledge gained from our instructor, **Ms. Virginia Verdun**.
+
+- Rozencrantz G. Oñada
+- Lexton Norail Ragasa
+- Marnol Jay Tolo
+- Erickson Tiu
+- Arlindo Mayor
+- Lurinylle Clark Ardiente
 
 ## Known limits
 
