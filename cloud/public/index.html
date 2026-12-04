@@ -24,7 +24,6 @@
     .wrap { width:100%; display:grid; gap:14px; }
     .side { display:grid; gap:14px; }
     .side-docs { grid-template-columns:1fr 1fr; align-items:start; }
-    .side-docs .card-wide { grid-column:1 / -1; }
     @media (max-width: 1380px) {
       body { align-items:flex-start; }
       .layout { grid-template-columns:minmax(0,640px); }
@@ -231,57 +230,61 @@
     </main>
 
     <aside class="side side-docs">
-      <div class="card">
-        <h2>Project Overview</h2>
-        <a href="/docs/banner.svg" target="_blank" rel="noopener noreferrer">
-          <img class="readme-img" src="/docs/banner.svg" alt="SafeDegrees: water temperature alarm">
-        </a>
-        <p style="margin-top:10px"><b>SafeDegrees</b> watches water temperature with a waterproof DS18B20 probe and an ESP32. When it gets too hot or too cold, your phone app, web browser, and paired Bluetooth speaker alert you — locally and via cloud.</p>
-      </div>
-      <div class="card">
-        <h2>Mobile App Screenshots</h2>
-        <p>Android 7.0+ app with live gauge, spoken alarms, history chart, and home-screen widget:</p>
-        <div class="shot-grid">
-          <a class="shot-item" href="/docs/screenshots/home.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/home.png" alt="Home: 3D gauge reading 29.9 °C, Normal"><b>Home</b> · live</a>
-          <a class="shot-item" href="/docs/screenshots/hot-alarm.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/hot-alarm.png" alt="HOT alarm: 36.5 °C with Stop button"><b>Hot alarm</b></a>
-          <a class="shot-item" href="/docs/screenshots/cold-alarm.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/cold-alarm.png" alt="COLD alarm: 17.9 °C with falling snow"><b>Cold alarm</b></a>
-          <a class="shot-item" href="/docs/screenshots/history.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/history.png" alt="History: 2-minute chart and events"><b>History</b></a>
-          <a class="shot-item" href="/docs/screenshots/settings.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/settings.png" alt="Settings: background alarms"><b>Settings</b></a>
-          <a class="shot-item" href="/docs/screenshots/widget.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/widget.png" alt="Widget: live on home screen"><b>Widget</b></a>
+      <div class="side">
+        <div class="card">
+          <h2>Project Overview</h2>
+          <a href="/docs/banner.svg" target="_blank" rel="noopener noreferrer">
+            <img class="readme-img" src="/docs/banner.svg" alt="SafeDegrees: water temperature alarm">
+          </a>
+          <p style="margin-top:10px"><b>SafeDegrees</b> watches water temperature with a waterproof DS18B20 probe and an ESP32. When it gets too hot or too cold, your phone app, web browser, and paired Bluetooth speaker alert you — locally and via cloud.</p>
+        </div>
+        <div class="card">
+          <h2>Source Code &amp; App</h2>
+          <p>Explore the firmware, Flutter app, and cloud dashboard on GitHub, or install the Android APK:</p>
+          <a class="gh-btn" href="https://github.com/Rzenz/SafeDegrees" target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+            Rzenz/SafeDegrees
+          </a>
+          <a class="gh-btn apk-btn" href="https://github.com/Rzenz/SafeDegrees/releases/latest/download/SafeDegrees.apk" target="_blank" rel="noopener noreferrer">
+            Download Android APK
+          </a>
+        </div>
+        <div class="card">
+          <h2>Quick Setup</h2>
+          <ul>
+            <li><b>ESP32 Wi-Fi:</b> Connect to <code>SafeDegrees-Setup</code> hotspot (<code>192.168.4.1</code>) and save your 2.4 GHz Wi-Fi.</li>
+            <li><b>Web Dashboard:</b> Click <b>Enable Sound</b> for browser alarms, or <b>Demo</b> to preview alerts.</li>
+            <li><b>Android App:</b> Install <code>SafeDegrees.apk</code> and allow notifications for background buzzer alerts.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2>Hardware &amp; Wiring</h2>
+          <table class="mini-table">
+            <thead><tr><th>DS18B20 Wire</th><th>ESP32 Pin</th></tr></thead>
+            <tbody>
+              <tr><td>Red</td><td>3V3</td></tr>
+              <tr><td>Black</td><td>GND</td></tr>
+              <tr><td>Yellow (data)</td><td>GPIO 4 + 4.7 kΩ to 3V3</td></tr>
+            </tbody>
+          </table>
+          <a href="/docs/schematic.png" target="_blank" rel="noopener noreferrer">
+            <img class="readme-img" src="/docs/schematic.png" alt="Schematic: DS18B20 on GPIO 4 with a 4.7 kΩ pull-up to 3.3 V">
+          </a>
         </div>
       </div>
-      <div class="card">
-        <h2>Source Code &amp; App</h2>
-        <p>Explore the firmware, Flutter app, and cloud dashboard on GitHub, or install the Android APK:</p>
-        <a class="gh-btn" href="https://github.com/Rzenz/SafeDegrees" target="_blank" rel="noopener noreferrer">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-          Rzenz/SafeDegrees
-        </a>
-        <a class="gh-btn apk-btn" href="https://github.com/Rzenz/SafeDegrees/releases/latest/download/SafeDegrees.apk" target="_blank" rel="noopener noreferrer">
-          Download Android APK
-        </a>
-      </div>
-      <div class="card">
-        <h2>Hardware &amp; Wiring</h2>
-        <table class="mini-table">
-          <thead><tr><th>DS18B20 Wire</th><th>ESP32 Pin</th></tr></thead>
-          <tbody>
-            <tr><td>Red</td><td>3V3</td></tr>
-            <tr><td>Black</td><td>GND</td></tr>
-            <tr><td>Yellow (data)</td><td>GPIO 4 + 4.7 kΩ to 3V3</td></tr>
-          </tbody>
-        </table>
-        <a href="/docs/schematic.png" target="_blank" rel="noopener noreferrer">
-          <img class="readme-img" src="/docs/schematic.png" alt="Schematic: DS18B20 on GPIO 4 with a 4.7 kΩ pull-up to 3.3 V">
-        </a>
-      </div>
-      <div class="card card-wide">
-        <h2>Quick Setup</h2>
-        <ul>
-          <li><b>ESP32 Wi-Fi:</b> Connect to <code>SafeDegrees-Setup</code> hotspot (<code>192.168.4.1</code>) and save your 2.4 GHz Wi-Fi.</li>
-          <li><b>Web Dashboard:</b> Click <b>Enable Sound</b> for browser alarms, or <b>Demo</b> to preview alerts.</li>
-          <li><b>Android App:</b> Install <code>SafeDegrees.apk</code> and allow notifications for background buzzer alerts.</li>
-        </ul>
+      <div class="side">
+        <div class="card">
+          <h2>Mobile App Screenshots</h2>
+          <p>Android 7.0+ app with live gauge, spoken alarms, history chart, and home-screen widget:</p>
+          <div class="shot-grid">
+            <a class="shot-item" href="/docs/screenshots/home.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/home.png" alt="Home: 3D gauge reading 29.9 °C, Normal"><b>Home</b> · live</a>
+            <a class="shot-item" href="/docs/screenshots/hot-alarm.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/hot-alarm.png" alt="HOT alarm: 36.5 °C with Stop button"><b>Hot alarm</b></a>
+            <a class="shot-item" href="/docs/screenshots/cold-alarm.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/cold-alarm.png" alt="COLD alarm: 17.9 °C with falling snow"><b>Cold alarm</b></a>
+            <a class="shot-item" href="/docs/screenshots/history.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/history.png" alt="History: 2-minute chart and events"><b>History</b></a>
+            <a class="shot-item" href="/docs/screenshots/settings.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/settings.png" alt="Settings: background alarms"><b>Settings</b></a>
+            <a class="shot-item" href="/docs/screenshots/widget.png" target="_blank" rel="noopener noreferrer"><img src="/docs/screenshots/widget.png" alt="Widget: live on home screen"><b>Widget</b></a>
+          </div>
+        </div>
       </div>
     </aside>
   </div>
