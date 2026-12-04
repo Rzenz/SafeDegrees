@@ -759,6 +759,7 @@ class HttpSource implements SensorSource {
   final void Function(String url)? onFound;
 
   static const mdnsUrl = 'http://tempalarm.local';
+  static const cloudUrl = 'https://safedegrees.onrender.com';
   static const discoveryPort = 4210;
 
   final _client = http.Client();
@@ -814,12 +815,14 @@ class HttpSource implements SensorSource {
       }
     }
 
-    void probe(String url) {
+    void probe(String url, {bool requireOnline = false}) {
       if (!tried.add(url)) return;
       pending++;
       _fetch(url, '/data')
           .then((body) {
-            if (!found.isCompleted && body.contains('"temperature"')) {
+            if (!found.isCompleted &&
+                body.contains('"temperature"') &&
+                (!requireOnline || body.contains('"online":true'))) {
               found.complete(url);
             }
           }, onError: (_) {})
@@ -832,6 +835,7 @@ class HttpSource implements SensorSource {
     for (final url in [?base, mdnsUrl, espUrl]) {
       probe(url);
     }
+    probe(cloudUrl, requireOnline: true);
     unawaited(
       _broadcast().then((ip) {
         broadcastDone = true;
@@ -882,8 +886,11 @@ class HttpSource implements SensorSource {
   }
 
   @override
-  Future<Reading> data() async =>
-      Reading.fromJson(jsonDecode(await _get('/data')) as Map<String, dynamic>);
+  Future<Reading> data() async {
+    final j = jsonDecode(await _get('/data')) as Map<String, dynamic>;
+    if (j['online'] == false) throw Exception('ESP32 offline');
+    return Reading.fromJson(j);
+  }
 
   @override
   Future<EventBatch> events(int since) async {
