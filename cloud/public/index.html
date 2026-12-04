@@ -36,20 +36,28 @@
     .pill { font-size:12px; font-weight:700; padding:5px 10px; border-radius:999px; background:var(--card); border:1px solid var(--border); color:var(--muted); }
     .pill.on { background:rgba(74,222,128,.15); border-color:rgba(74,222,128,.35); color:var(--ok); }
     .pill.demo { background:rgba(250,204,21,.15); border-color:rgba(250,204,21,.35); color:#eab308; }
-    .icon-btn { padding:6px 11px; font-size:12px; border-radius:999px; background:var(--card); color:var(--text); border:1px solid var(--border); cursor:pointer; font-weight:600; }
+    .icon-btn { padding:6px 11px; font-size:12px; border-radius:999px; background:var(--card); color:var(--text); border:1px solid var(--border); cursor:pointer; font-weight:600; transition:transform .15s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease; }
+    .icon-btn:hover { transform:translateY(-1px); border-color:var(--accent); box-shadow:0 4px 12px rgba(37,99,235,.18); }
+    .icon-btn:active { transform:translateY(0); }
     .icon-btn.on { background:rgba(37,99,235,.2); border-color:#3b82f6; color:#60a5fa; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; box-shadow:var(--shadow); }
     .side h2 { margin:0 0 10px; font-size:15px; letter-spacing:-.01em; }
-    .side p { margin:0 0 10px; font-size:13px; line-height:1.55; color:var(--muted); }
+    .side p { margin:0 0 10px; font-size:13px; line-height:1.58; color:var(--muted); }
+    .side-left p, .side-left li { text-align:justify; text-justify:inter-word; }
     .side ul { margin:0; padding-left:18px; font-size:13px; line-height:1.65; color:var(--muted); }
     .team-list { list-style:none !important; padding:0 !important; display:grid; gap:8px; }
-    .team-item { padding:8px 11px; border-radius:10px; background:var(--card2); border:1px solid var(--border); font-size:13px; font-weight:600; color:var(--text); }
+    .team-item { display:flex; align-items:center; gap:10px; padding:8px 11px; border-radius:10px; background:var(--card2); border:1px solid var(--border); font-size:13px; font-weight:600; color:var(--text); transition:transform .15s ease, border-color .15s ease; }
+    .team-item:hover { transform:translateX(3px); border-color:rgba(59,130,246,.45); }
+    .avatar { width:26px; height:26px; border-radius:999px; background:rgba(37,99,235,.18); color:#60a5fa; display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0; }
+    .gh-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:10px 14px; border-radius:10px; background:var(--card2); border:1px solid var(--border); color:var(--text); text-decoration:none; font-size:13px; font-weight:700; transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+    .gh-btn:hover { transform:translateY(-1px); border-color:var(--accent); box-shadow:0 4px 14px rgba(37,99,235,.2); }
     .ack { margin-top:12px !important; padding:10px 12px; border-radius:10px; background:var(--card2); border:1px solid var(--border); font-size:12.5px; color:var(--text) !important; }
     .banner { display:none; justify-content:space-between; align-items:center; gap:12px; padding:12px 16px; border-radius:12px; font-weight:700; font-size:14px; }
     .banner.HOT { display:flex; background:rgba(251,113,133,.18); border:1px solid rgba(251,113,133,.45); color:var(--hot); }
     .banner.COLD { display:flex; background:rgba(56,189,248,.18); border:1px solid rgba(56,189,248,.45); color:var(--cold); }
     .banner.WARN { display:flex; background:rgba(245,158,11,.15); border:1px solid rgba(245,158,11,.4); color:#f59e0b; font-weight:600; font-size:13px; }
-    .silence-btn { background:#dc2626; color:#fff; border:none; border-radius:8px; padding:7px 14px; font-weight:700; cursor:pointer; }
+    .silence-btn { background:#dc2626; color:#fff; border:none; border-radius:8px; padding:7px 14px; font-weight:700; cursor:pointer; transition:transform .15s ease, background .15s ease; }
+    .silence-btn:hover { background:#b91c1c; transform:translateY(-1px); }
     .gauge-wrap { display:flex; flex-direction:column; align-items:center; padding:8px 0 4px; }
     .gauge-svg { width:240px; height:150px; overflow:visible; }
     .temp { font-size:52px; font-weight:800; letter-spacing:-.03em; line-height:1; margin-top:-24px; }
@@ -59,15 +67,18 @@
     .status.COLD { background:rgba(56,189,248,.18); color:var(--cold); }
     .meta { display:flex; justify-content:space-around; width:100%; margin-top:16px; padding-top:12px; border-top:1px solid var(--border); font-size:13px; color:var(--muted); gap:8px; flex-wrap:wrap; }
     .tabs { display:flex; gap:6px; }
-    .tab { flex:1; padding:9px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--muted); font-weight:700; font-size:13px; cursor:pointer; }
+    .tab { flex:1; padding:9px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--muted); font-weight:700; font-size:13px; cursor:pointer; transition:transform .15s ease, background .15s ease, border-color .15s ease, color .15s ease; }
+    .tab:hover { transform:translateY(-1px); border-color:var(--accent); color:var(--text); }
     .tab.active { background:var(--accent); border-color:var(--accent); color:#fff; }
     .row { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end; margin-top:10px; }
     label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
     input { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card2); color:var(--text); font-size:14px; }
-    button.primary { padding:10px 16px; border-radius:8px; border:none; background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+    button.primary { padding:10px 16px; border-radius:8px; border:none; background:var(--accent); color:#fff; font-weight:700; cursor:pointer; transition:transform .15s ease, background .15s ease, box-shadow .15s ease; }
+    button.primary:hover { background:#1d4ed8; transform:translateY(-1px); box-shadow:0 4px 12px rgba(37,99,235,.28); }
     .test-row { display:flex; gap:8px; justify-content:center; margin-top:14px; flex-wrap:wrap; }
     .filter-row { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
-    .chip { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--border); background:var(--card2); color:var(--muted); cursor:pointer; }
+    .chip { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--border); background:var(--card2); color:var(--muted); cursor:pointer; transition:transform .15s ease, border-color .15s ease, background .15s ease; }
+    .chip:hover { transform:translateY(-1px); border-color:var(--accent); color:var(--text); }
     .chip.active { background:var(--accent); border-color:var(--accent); color:#fff; }
     .events { list-style:none; margin:10px 0 0; padding:0; display:grid; gap:8px; max-height:260px; overflow-y:auto; }
     .ev { display:flex; justify-content:space-between; align-items:center; font-size:13px; padding:9px 12px; border-radius:8px; background:var(--card2); border:1px solid var(--border); }
@@ -191,13 +202,21 @@
         <h2>Project Team</h2>
         <p>Designed and developed by:</p>
         <ul class="team-list">
-          <li class="team-item">Rozencrantz G. Oñada</li>
-          <li class="team-item">Lexton Norail Ragasa</li>
-          <li class="team-item">Marnol Jay Tolo</li>
-          <li class="team-item">Erickson Tiu</li>
-          <li class="team-item">Arlindo Mayor</li>
-          <li class="team-item">Lurinylle Clark Ardiente</li>
+          <li class="team-item"><span class="avatar">RO</span>Rozencrantz G. Oñada</li>
+          <li class="team-item"><span class="avatar">LR</span>Lexton Norail Ragasa</li>
+          <li class="team-item"><span class="avatar">MT</span>Marnol Jay Tolo</li>
+          <li class="team-item"><span class="avatar">ET</span>Erickson Tiu</li>
+          <li class="team-item"><span class="avatar">AM</span>Arlindo Mayor</li>
+          <li class="team-item"><span class="avatar">LA</span>Lurinylle Clark Ardiente</li>
         </ul>
+      </div>
+      <div class="card">
+        <h2>Source Code</h2>
+        <p>Explore the firmware, Flutter app, and cloud dashboard on GitHub:</p>
+        <a class="gh-btn" href="https://github.com/Rzenz/SafeDegrees" target="_blank" rel="noopener noreferrer">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          Rzenz/SafeDegrees
+        </a>
       </div>
     </aside>
   </div>
