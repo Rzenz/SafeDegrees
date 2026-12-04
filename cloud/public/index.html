@@ -18,6 +18,9 @@
     .sound-btn.on { background:rgba(37,99,235,.22); border-color:#3b82f6; color:#93c5fd; }
     .silence-btn { margin-top:12px; background:#dc2626; display:none; }
     .silence-btn:hover { background:#b91c1c; }
+    .test-row { display:flex; gap:8px; justify-content:center; margin-top:12px; flex-wrap:wrap; }
+    .test-btn { padding:6px 12px; font-size:12px; border-radius:8px; background:#1f2937; color:var(--text); border:1px solid var(--border); cursor:pointer; font-weight:600; }
+    .test-btn:hover { background:#374151; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:20px; }
     .temp-box { text-align:center; padding:12px 0; }
     .temp { font-size:64px; font-weight:800; letter-spacing:-.03em; line-height:1; }
@@ -50,6 +53,11 @@
       <div id="temp" class="temp">--.- °C</div>
       <div id="statusBadge" class="status NORMAL">NORMAL</div>
       <div><button id="silenceBtn" class="silence-btn" onclick="silenceAlarm()">Silence Alarm</button></div>
+      <div class="test-row">
+        <button class="test-btn" onclick="testSound('HOT')">Test Hot</button>
+        <button class="test-btn" onclick="testSound('COLD')">Test Cold</button>
+        <button class="test-btn" onclick="testSound('NORMAL')">Test Normal</button>
+      </div>
       <div class="meta">
         <span>Sensor: <b id="sensorState">--</b></span>
         <span>Speaker: <b id="speakerState">--</b></span>
@@ -114,6 +122,19 @@
       silencedStatus = prevStatus;
       stopLooping();
       document.getElementById('silenceBtn').style.display = 'none';
+    }
+
+    function testSound(kind) {
+      if (!soundEnabled) toggleSound();
+      stopLooping();
+      sfx.NORMAL.pause(); sfx.NORMAL.currentTime = 0;
+      const clip = sfx[kind];
+      if (!clip) return;
+      const wasLoop = clip.loop;
+      clip.loop = false;
+      clip.currentTime = 0;
+      clip.play().catch(() => {});
+      clip.onended = () => { clip.loop = wasLoop; };
     }
 
     function syncAudio(prev, next) {
