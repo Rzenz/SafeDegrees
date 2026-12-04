@@ -9,10 +9,15 @@
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:20px; }
     .wrap { max-width:560px; margin:0 auto; display:grid; gap:16px; }
-    .head { display:flex; justify-content:space-between; align-items:center; }
+    .head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .head h1 { margin:0; font-size:20px; letter-spacing:-.02em; }
+    .head-actions { display:flex; align-items:center; gap:8px; }
     .pill { font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:#1f2937; color:var(--muted); }
     .pill.on { background:rgba(74,222,128,.15); color:var(--ok); }
+    .sound-btn { padding:6px 12px; font-size:12px; border-radius:999px; background:#1f2937; color:var(--text); border:1px solid var(--border); cursor:pointer; font-weight:600; }
+    .sound-btn.on { background:rgba(37,99,235,.22); border-color:#3b82f6; color:#93c5fd; }
+    .silence-btn { margin-top:12px; background:#dc2626; display:none; }
+    .silence-btn:hover { background:#b91c1c; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:20px; }
     .temp-box { text-align:center; padding:12px 0; }
     .temp { font-size:64px; font-weight:800; letter-spacing:-.03em; line-height:1; }
@@ -35,12 +40,16 @@
   <div class="wrap">
     <div class="head">
       <h1>SafeDegrees</h1>
-      <span id="onlinePill" class="pill">Offline</span>
+      <div class="head-actions">
+        <button id="soundBtn" class="sound-btn" onclick="toggleSound()">Enable Sound</button>
+        <span id="onlinePill" class="pill">Offline</span>
+      </div>
     </div>
 
     <div class="card temp-box">
       <div id="temp" class="temp">--.- °C</div>
       <div id="statusBadge" class="status NORMAL">NORMAL</div>
+      <div><button id="silenceBtn" class="silence-btn" onclick="silenceAlarm()">Silence Alarm</button></div>
       <div class="meta">
         <span>Sensor: <b id="sensorState">--</b></span>
         <span>Speaker: <b id="speakerState">--</b></span>
@@ -68,6 +77,65 @@
     document.getElementById('hotIn').addEventListener('input', () => touchedInputs = true);
     document.getElementById('coldIn').addEventListener('input', () => touchedInputs = true);
 
+    const sfx = {
+      HOT: new Audio('/sounds/alarm_hothot.wav'),
+      COLD: new Audio('/sounds/alarm_coldcold.wav'),
+      NORMAL: new Audio('/sounds/alarm_temperatureisbacktonormal.wav'),
+    };
+    sfx.HOT.loop = true;
+    sfx.COLD.loop = true;
+
+    let soundEnabled = false;
+    let silencedStatus = null;
+    let prevStatus = 'NORMAL';
+    let playingKey = null;
+
+    function stopLooping() {
+      for (const k of ['HOT', 'COLD']) { sfx[k].pause(); sfx[k].currentTime = 0; }
+      playingKey = null;
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('soundBtn');
+      btn.textContent = soundEnabled ? 'Sound: On' : 'Enable Sound';
+      btn.className = 'sound-btn' + (soundEnabled ? ' on' : '');
+      if (soundEnabled) {
+        // Unlock browser audio on user gesture
+        for (const a of Object.values(sfx)) { a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); }
+        silencedStatus = null;
+        syncAudio(prevStatus, prevStatus);
+      } else {
+        stopLooping();
+      }
+    }
+
+    function silenceAlarm() {
+      silencedStatus = prevStatus;
+      stopLooping();
+      document.getElementById('silenceBtn').style.display = 'none';
+    }
+
+    function syncAudio(prev, next) {
+      const silBtn = document.getElementById('silenceBtn');
+      if (next === 'HOT' || next === 'COLD') {
+        if (next !== silencedStatus) silBtn.style.display = soundEnabled ? 'inline-block' : 'none';
+        if (soundEnabled && next !== silencedStatus && playingKey !== next) {
+          stopLooping();
+          playingKey = next;
+          sfx[next].play().catch(() => {});
+        }
+      } else {
+        silBtn.style.display = 'none';
+        silencedStatus = null;
+        if (playingKey) stopLooping();
+        if (soundEnabled && (prev === 'HOT' || prev === 'COLD')) {
+          sfx.NORMAL.currentTime = 0;
+          sfx.NORMAL.play().catch(() => {});
+        }
+      }
+    }
+
     async function refresh() {
       try {
         const d = await (await fetch('/data')).json();
@@ -78,8 +146,11 @@
         document.getElementById('temp').textContent =
           (typeof d.temperature === 'number') ? d.temperature.toFixed(1) + ' °C' : '--.- °C';
         const badge = document.getElementById('statusBadge');
-        badge.textContent = d.status || 'NORMAL';
-        badge.className = 'status ' + (d.status || 'NORMAL');
+        const nextStatus = d.status || 'NORMAL';
+        badge.textContent = nextStatus;
+        badge.className = 'status ' + nextStatus;
+        syncAudio(prevStatus, nextStatus);
+        prevStatus = nextStatus;
         document.getElementById('sensorState').textContent = d.sensor ? 'Connected' : 'Not detected';
         document.getElementById('speakerState').textContent = d.speaker ? (d.speakerName || 'Connected') : 'Disconnected';
         if (!touchedInputs) {
