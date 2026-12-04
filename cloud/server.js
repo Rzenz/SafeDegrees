@@ -6,7 +6,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const INGEST_KEY = process.env.DEVICE_INGEST_KEY || '';
 const DB_URL = process.env.SUPABASE_DATABASE_URL || process.env.DATABASE_URL || '';
-const OFFLINE_MS = 15000;
+const OFFLINE_MS = 35000;
 const MAX_EVENTS = 100;
 
 const pool = DB_URL ? new Pool({ connectionString: DB_URL, ssl: { rejectUnauthorized: false } }) : null;
