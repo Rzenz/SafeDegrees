@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SafeDegrees Live Monitor</title>
+  <style>
+    :root { --bg:#0a0b0d; --card:#14171c; --border:#232832; --text:#f3f4f6; --muted:#9ca3af; --ok:#4ade80; --hot:#fb7185; --cold:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:20px; }
+    .wrap { max-width:560px; margin:0 auto; display:grid; gap:16px; }
+    .head { display:flex; justify-content:space-between; align-items:center; }
+    .head h1 { margin:0; font-size:20px; letter-spacing:-.02em; }
+    .pill { font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:#1f2937; color:var(--muted); }
+    .pill.on { background:rgba(74,222,128,.15); color:var(--ok); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:20px; }
+    .temp-box { text-align:center; padding:12px 0; }
+    .temp { font-size:64px; font-weight:800; letter-spacing:-.03em; line-height:1; }
+    .status { display:inline-block; margin-top:12px; padding:6px 16px; border-radius:999px; font-weight:700; font-size:14px; }
+    .status.NORMAL { background:rgba(74,222,128,.15); color:var(--ok); }
+    .status.HOT { background:rgba(251,113,133,.18); color:var(--hot); }
+    .status.COLD { background:rgba(56,189,248,.18); color:var(--cold); }
+    .meta { display:flex; justify-content:space-around; margin-top:16px; padding-top:14px; border-top:1px solid var(--border); font-size:13px; color:var(--muted); }
+    .row { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end; margin-top:10px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+    input { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:#0d1014; color:var(--text); font-size:14px; }
+    button { padding:10px 16px; border-radius:8px; border:none; background:#2563eb; color:#fff; font-weight:700; cursor:pointer; }
+    button:hover { background:#1d4ed8; }
+    .events { list-style:none; margin:10px 0 0; padding:0; display:grid; gap:8px; max-height:240px; overflow-y:auto; }
+    .ev { display:flex; justify-content:space-between; font-size:13px; padding:8px 10px; border-radius:8px; background:#0d1014; }
+    .muted { color:var(--muted); font-size:13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <h1>SafeDegrees</h1>
+      <span id="onlinePill" class="pill">Offline</span>
+    </div>
+
+    <div class="card temp-box">
+      <div id="temp" class="temp">--.- °C</div>
+      <div id="statusBadge" class="status NORMAL">NORMAL</div>
+      <div class="meta">
+        <span>Sensor: <b id="sensorState">--</b></span>
+        <span>Speaker: <b id="speakerState">--</b></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <b>Alarm Thresholds</b>
+      <div class="row">
+        <div><label>Hot (&ge; °C)</label><input id="hotIn" type="number" step="0.5" value="35"></div>
+        <div><label>Cold (&le; °C)</label><input id="coldIn" type="number" step="0.5" value="20"></div>
+        <button onclick="saveRange()">Save</button>
+      </div>
+      <div id="saveMsg" class="muted" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <b>Recent Events</b>
+      <ul id="eventList" class="events"><li class="muted">No events yet.</li></ul>
+    </div>
+  </div>
+
+  <script>
+    let touchedInputs = false;
+    document.getElementById('hotIn').addEventListener('input', () => touchedInputs = true);
+    document.getElementById('coldIn').addEventListener('input', () => touchedInputs = true);
+
+    async function refresh() {
+      try {
+        const d = await (await fetch('/data')).json();
+        const pill = document.getElementById('onlinePill');
+        pill.textContent = d.online ? 'Live' : 'Offline';
+        pill.className = 'pill' + (d.online ? ' on' : '');
+
+        document.getElementById('temp').textContent =
+          (typeof d.temperature === 'number') ? d.temperature.toFixed(1) + ' °C' : '--.- °C';
+        const badge = document.getElementById('statusBadge');
+        badge.textContent = d.status || 'NORMAL';
+        badge.className = 'status ' + (d.status || 'NORMAL');
+        document.getElementById('sensorState').textContent = d.sensor ? 'Connected' : 'Not detected';
+        document.getElementById('speakerState').textContent = d.speaker ? (d.speakerName || 'Connected') : 'Disconnected';
+        if (!touchedInputs) {
+          document.getElementById('hotIn').value = d.hot;
+          document.getElementById('coldIn').value = d.cold;
+        }
+
+        const ev = await (await fetch('/events?since=0')).json();
+        const list = document.getElementById('eventList');
+        if (!ev.events || !ev.events.length) {
+          list.innerHTML = '<li class="muted">No events yet.</li>';
+        } else {
+          list.innerHTML = ev.events.slice().reverse().map(e => {
+            const when = new Date(Date.now() - e.ago).toLocaleTimeString();
+            return `<li class="ev"><span><b>${e.status}</b> (${e.temp.toFixed(1)} °C)</span><span class="muted">${when}</span></li>`;
+          }).join('');
+        }
+      } catch (_) {}
+    }
+
+    async function saveRange() {
+      const hot = document.getElementById('hotIn').value;
+      const cold = document.getElementById('coldIn').value;
+      await fetch(`/set?hot=${encodeURIComponent(hot)}&cold=${encodeURIComponent(cold)}`);
+      touchedInputs = false;
+      document.getElementById('saveMsg').textContent = 'Saved — ESP32 will sync on next update.';
+      setTimeout(() => document.getElementById('saveMsg').textContent = '', 3000);
+      refresh();
+    }
+
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: safedegrees-cloud
+    runtime: node
+    rootDir: cloud
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_DATABASE_URL
+        sync: false
+      - key: DEVICE_INGEST_KEY
+        value: ""

@@ -46,3 +46,4 @@ app.*.map.json
 
 # Private: home WiFi password for the ESP32 (template: wifi_secrets.example.h)
 firmware/esp32_temp_alarm/wifi_secrets.h
+cloud/node_modules/

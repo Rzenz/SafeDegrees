@@ -26,8 +26,11 @@
 
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
+#include <DNSServer.h>
 #include <Preferences.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
@@ -46,12 +49,10 @@
 
 // ================== SETTINGS ==================
 const char* SPEAKER_NAME = "Bose Flex 2 SoundLink";  // default speaker (EXACT Bluetooth name) until one is picked in the app
-const char* AP_SSID      = "TempAlarm";  // WiFi the phone connects to
-const char* AP_PASS      = "12345678";   // min 8 characters
-// On the home WiFi the app finds the ESP32 as http://tempalarm.local (mDNS),
-// or by a UDP broadcast it answers on DISCOVERY_PORT (Android).
+const char* AP_SSID      = "SafeDegrees-Setup";      // open setup hotspot (matches AquaGas-ESP32-Setup)
 const char* MDNS_NAME    = "tempalarm";
 const uint16_t DISCOVERY_PORT = 4210;
+const int WIFI_RESET_BTN_PIN  = 0;       // Onboard BOOT button (GPIO0) - hold 3s to reset Wi-Fi
 
 #define SENSOR_PIN  4                    // DS18B20 data (yellow) wire
 #define LED_PIN     2
@@ -66,9 +67,17 @@ const unsigned long SCAN_MS         = 13000;  // one Bluetooth inquiry (10 x 1.2
 OneWire oneWire(SENSOR_PIN);
 DallasTemperature sensor(&oneWire);
 WebServer server(80);
+DNSServer dnsServer;
 WiFiUDP discovery;
 BluetoothA2DPSource a2dp;
 Preferences prefs;
+
+String savedSsid = "";
+String savedPass = "";
+String cloudUrl  = "";
+String deviceKey = "";
+bool isCaptivePortalActive = false;
+bool a2dpStarted = false;
 
 enum Status { NORMAL, HOT, COLD };
 Status status = NORMAL;
@@ -248,7 +257,7 @@ void sendText(const char* t) {
   server.send(200, "text/plain", t);
 }
 
-void handleData() {
+String buildStatusJson() {
   char name[64];
   portENTER_CRITICAL(&btMux);
   strlcpy(name, targetName, sizeof(name));
@@ -265,7 +274,38 @@ void handleData() {
   j += ",\"boot\":"        + String(bootId);
   j += ",\"events\":"      + String(eventCount);
   j += "}";
-  sendJson(j);
+  return j;
+}
+
+void handleData() {
+  sendJson(buildStatusJson());
+}
+
+void pushToCloud() {
+  if (cloudUrl.length() <= 5 || WiFi.status() != WL_CONNECTED) return;
+  HTTPClient http;
+  WiFiClientSecure tls;
+  String endpoint = cloudUrl + "/api/ingest";
+  bool ok = endpoint.startsWith("https://")
+    ? (tls.setInsecure(), http.begin(tls, endpoint))
+    : http.begin(endpoint);
+  if (!ok) return;
+  http.setTimeout(2500);
+  http.addHeader("Content-Type", "application/json");
+  if (deviceKey.length() > 0) http.addHeader("x-device-key", deviceKey);
+  int code = http.POST(buildStatusJson());
+  if (code == 200) {
+    String resp = http.getString();
+    int sIdx = resp.indexOf("\"set\"");
+    if (sIdx >= 0) {
+      int hIdx = resp.indexOf("\"hot\":", sIdx);
+      int cIdx = resp.indexOf("\"cold\":", sIdx);
+      if (hIdx > 0) hotThreshold = resp.substring(hIdx + 6).toFloat();
+      if (cIdx > 0) coldThreshold = resp.substring(cIdx + 7).toFloat();
+      if (coldThreshold >= hotThreshold) coldThreshold = hotThreshold - 1;
+    }
+  }
+  http.end();
 }
 
 // /events?since=12  -> events with id > 12 (only the last 100 are kept)
@@ -403,10 +443,331 @@ void answerDiscovery() {
   discovery.endPacket();
 }
 
+// ---------- WiFi setup (Captive Portal + NVS, same flow as AquaGas) ----------
+String htmlAttrEscape(String s) {
+  s.replace("&", "&amp;");
+  s.replace("'", "&#39;");
+  s.replace("\"", "&quot;");
+  s.replace("<", "&lt;");
+  s.replace(">", "&gt;");
+  return s;
+}
+
+int performReliableWifiScan() {
+  if (WiFi.status() != WL_CONNECTED) {
+    WiFi.disconnect(false, false);
+    delay(120);
+  }
+  WiFi.scanDelete();
+  int n = WiFi.scanNetworks(false, false, false, 300);
+  if (n < 0) {
+    delay(150);
+    n = WiFi.scanNetworks(false, false);
+  }
+  return n;
+}
+
+String buildWifiScanJson() {
+  int n = performReliableWifiScan();
+  String activeSsid = (WiFi.status() == WL_CONNECTED) ? WiFi.SSID() : "";
+  String json = "[";
+  bool first = true;
+  for (int i = 0; i < n; i++) {
+    String rawSsid = WiFi.SSID(i);
+    if (rawSsid.length() == 0) continue;
+    bool duplicate = false;
+    for (int j = 0; j < i; j++) {
+      if (WiFi.SSID(j) == rawSsid) { duplicate = true; break; }
+    }
+    if (duplicate) continue;
+
+    bool isConnectedNet = (activeSsid.length() > 0 && rawSsid == activeSsid);
+    bool secured = (WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
+    if (!first) json += ",";
+    first = false;
+    json += "{\"ssid\":" + jsonString(rawSsid.c_str()) +
+            ",\"rssi\":" + String(WiFi.RSSI(i)) +
+            ",\"secured\":" + String(secured ? "true" : "false") +
+            ",\"connected\":" + String(isConnectedNet ? "true" : "false") + "}";
+  }
+  json += "]";
+  return json;
+}
+
+void handleWifiScanJson() {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.send(200, "application/json", buildWifiScanJson());
+}
+
+void startCaptivePortalAp() {
+  WiFi.mode(WIFI_AP_STA);
+  apOk = WiFi.softAP(AP_SSID);  // open AP so phones connect without WPA2 handshake timeouts
+  WiFi.setTxPower(WIFI_POWER_15dBm);
+  dnsServer.start(53, "*", WiFi.softAPIP());
+  isCaptivePortalActive = true;
+  Serial.println("\n==========================================");
+  Serial.println("[WiFiManager] Setup Hotspot Active.");
+  Serial.print("[WiFiManager] Connect phone to Wi-Fi: "); Serial.println(AP_SSID);
+  Serial.print("[WiFiManager] Then open: http://"); Serial.println(WiFi.softAPIP());
+  Serial.println("==========================================");
+}
+
+bool connectToSavedWifi(unsigned long timeoutMs = 12000, bool keepHotspotAlive = false) {
+  if (savedSsid.length() == 0) return false;
+  WiFi.mode((keepHotspotAlive || isCaptivePortalActive) ? WIFI_AP_STA : WIFI_STA);
+  WiFi.setTxPower(WIFI_POWER_15dBm);
+  WiFi.disconnect(false, false);
+  delay(100);
+  WiFi.begin(savedSsid.c_str(), savedPass.c_str());
+  Serial.printf("Connecting to 2.4GHz Wi-Fi '%s'", savedSsid.c_str());
+  unsigned long startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && (millis() - startMs < timeoutMs)) {
+    if (isCaptivePortalActive) dnsServer.processNextRequest();
+    delay(250);
+    Serial.print(".");
+  }
+  Serial.println();
+  if (WiFi.status() == WL_CONNECTED) {
+    String ipStr = WiFi.localIP().toString();
+    if (!keepHotspotAlive) {
+      isCaptivePortalActive = false;
+      dnsServer.stop();
+    }
+    if (MDNS.begin(MDNS_NAME)) MDNS.addService("http", "tcp", 80);
+    Serial.printf("Wi-Fi Connected! IP: http://%s  (http://%s.local/wifi)\n", ipStr.c_str(), MDNS_NAME);
+    return true;
+  }
+  WiFi.disconnect(false, false);
+  Serial.printf("Failed to connect to '%s'\n", savedSsid.c_str());
+  return false;
+}
+
+void clearSavedWifiAndStartPortal(const char* reason) {
+  Serial.printf("[WiFiManager] Clearing saved Wi-Fi (%s)\n", reason);
+  savedSsid = "";
+  savedPass = "";
+  prefs.putString("wifi_ssid", "");
+  prefs.putString("wifi_pass", "");
+  WiFi.disconnect(false, true);
+  delay(150);
+  startCaptivePortalAp();
+}
+
+void checkBootButtonWifiReset() {
+  static unsigned long pressStartMs = 0;
+  static bool triggered = false;
+  if (digitalRead(WIFI_RESET_BTN_PIN) == LOW) {
+    if (pressStartMs == 0) { pressStartMs = millis(); triggered = false; }
+    else if (!triggered && (millis() - pressStartMs >= 3000)) {
+      triggered = true;
+      clearSavedWifiAndStartPortal("BOOT button held 3s");
+    }
+  } else {
+    pressStartMs = 0;
+    triggered = false;
+  }
+}
+
+void checkSerialWifiCommand() {
+  if (!Serial.available()) return;
+  String cmd = Serial.readStringUntil('\n');
+  cmd.trim();
+  if (cmd.equalsIgnoreCase("RESET_WIFI")) {
+    clearSavedWifiAndStartPortal("Serial RESET_WIFI");
+  } else if (cmd.startsWith("WIFI:")) {
+    int comma = cmd.indexOf(',', 5);
+    if (comma > 5) {
+      savedSsid = cmd.substring(5, comma);
+      savedSsid.trim();
+      savedPass = cmd.substring(comma + 1);
+      prefs.putString("wifi_ssid", savedSsid);
+      prefs.putString("wifi_pass", savedPass);
+      if (!connectToSavedWifi(12000, false)) startCaptivePortalAp();
+    }
+  }
+}
+
+void handleWifiPortalPage() {
+  int n = performReliableWifiScan();
+  String activeSsid = (WiFi.status() == WL_CONNECTED) ? WiFi.SSID() : "";
+  String netButtons = "";
+  int shownCount = 0;
+  for (int i = 0; i < n; i++) {
+    String ssid = WiFi.SSID(i);
+    if (ssid.length() == 0) continue;
+    bool duplicate = false;
+    for (int j = 0; j < i; j++) {
+      if (WiFi.SSID(j) == ssid) { duplicate = true; break; }
+    }
+    if (duplicate) continue;
+    shownCount++;
+    int rssi = WiFi.RSSI(i);
+    bool secured = (WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
+    bool isConn = (activeSsid.length() > 0 && ssid == activeSsid);
+    String sigQuality = (rssi >= -65) ? "Strong" : ((rssi >= -78) ? "Good" : "Weak");
+    String jsSafeSsid = jsonString(ssid.c_str());
+    jsSafeSsid = jsSafeSsid.substring(1, jsSafeSsid.length() - 1);
+    jsSafeSsid.replace("'", "\\'");
+    netButtons += "<button type='button' class='net' onclick=\"selectNet('" + jsSafeSsid + "')\">"
+                  "<span>" + (secured ? "&#128274; " : "&#128246; ") + htmlAttrEscape(ssid) +
+                  (isConn ? " <b style='color:#1d4ed8'>(Connected)</b>" : "") + "</span>"
+                  "<small>" + sigQuality + " (" + String(rssi) + " dBm)</small></button>";
+  }
+  if (shownCount <= 0) {
+    netButtons = "<p class='empty'>No 2.4GHz networks found yet. Tap <b>Rescan 2.4GHz Wi-Fi</b> above or type your Wi-Fi name below.</p>";
+  }
+
+  String statusBanner = (WiFi.status() == WL_CONNECTED)
+      ? ("&#9989; Connected to <b>" + htmlAttrEscape(WiFi.SSID()) + "</b> (IP: <b>" + WiFi.localIP().toString() + "</b>)")
+      : ("&#128246; Setup Mode Active (Hotspot: <b>" + String(AP_SSID) + "</b> &bull; 192.168.4.1)");
+
+  String html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                "<title>SafeDegrees Wi-Fi Setup</title><style>"
+                "body{font-family:sans-serif;background:#f0f6ff;color:#0f172a;margin:0;padding:16px}"
+                ".card{background:#fff;border-radius:14px;padding:20px;max-width:430px;margin:10px auto;box-shadow:0 2px 10px #0002}"
+                "h2{margin:0 0 8px;color:#1e3a8a;font-size:20px}"
+                "label{display:block;font-weight:700;font-size:13px;margin:12px 0 4px}"
+                "input[type=text],input[type=password]{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;font-size:14px}"
+                ".net{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:10px 12px;margin:6px 0;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;cursor:pointer;font-weight:600;color:#1e3a8a;font-size:13.5px}"
+                ".net:hover,.net.sel{background:#dbeafe;border-color:#2563eb}"
+                ".rescan{background:#e2e8f0;color:#1e293b;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer}"
+                ".save{width:100%;margin-top:16px;padding:13px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer}"
+                ".save:disabled{background:#94a3b8;cursor:wait}"
+                ".msg{display:none;margin-top:14px;padding:12px;border-radius:10px;font-size:13.5px;line-height:1.4;font-weight:600}"
+                ".msg.wait{display:block;background:#fef9c3;color:#854d0e;border:1px solid #fde047}"
+                ".msg.ok{display:block;background:#dcfce7;color:#14532d;border:1px solid #86efac}"
+                ".msg.err{display:block;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}"
+                ".empty{font-size:12.5px;color:#64748b;padding:8px 0}"
+                ".back{display:block;text-align:center;margin-top:14px;color:#1d4ed8;text-decoration:none;font-size:13px;font-weight:600}"
+                "</style></head><body><div class='card'>"
+                "<h2>SafeDegrees Wi-Fi Setup</h2>"
+                "<p id='topStatus' style='font-size:12.5px;background:#eff6ff;padding:9px 11px;border-radius:8px;margin:8px 0'>" + statusBanner + "</p>"
+                "<div style='display:flex;justify-content:space-between;align-items:center;margin-top:12px'>"
+                "<label style='margin:0'>Nearby 2.4GHz Wi-Fi Networks:</label>"
+                "<button type='button' id='scanBtn' class='rescan' onclick='rescanWifi()'>&#128260; Rescan 2.4GHz Wi-Fi</button>"
+                "</div>"
+                "<div id='netList' style='max-height:220px;overflow-y:auto;margin-top:6px'>" + netButtons + "</div>"
+                "<form id='wifiForm' method='POST' action='/wifi-save' onsubmit='return submitWifi(event)'>"
+                "<label>Wi-Fi Name (2.4GHz SSID)</label>"
+                "<input id='ssid' name='ssid' type='text' value='" + htmlAttrEscape(savedSsid) + "' placeholder='Tap a network above or type SSID' required>"
+                "<label>Wi-Fi Password</label>"
+                "<input id='pass' name='pass' type='password' value='" + htmlAttrEscape(savedPass) + "' placeholder='Enter Wi-Fi password (blank if open)'>"
+                "<label style='font-weight:400;font-size:12px;margin-top:6px'><input type='checkbox' onchange=\"document.getElementById('pass').type=this.checked?'text':'password'\"> Show password</label>"
+                "<label>Cloud Website URL (optional)</label>"
+                "<input id='cloud' name='cloud' type='text' value='" + htmlAttrEscape(cloudUrl) + "' placeholder='https://your-app.onrender.com'>"
+                "<label>Device Key (optional)</label>"
+                "<input id='dkey' name='dkey' type='password' value='" + htmlAttrEscape(deviceKey) + "' placeholder='Leave blank if none'>"
+                "<button id='saveBtn' class='save' type='submit'>Save &amp; Connect</button>"
+                "</form>"
+                "<div id='resultBox' class='msg'></div>"
+                "<a class='back' href='/data'>View Sensor JSON (/data)</a>"
+                "</div>"
+                "<script>"
+                "function selectNet(s){document.getElementById('ssid').value=s;document.getElementById('pass').focus();}"
+                "async function rescanWifi(){"
+                " const btn=document.getElementById('scanBtn'),list=document.getElementById('netList');"
+                " btn.disabled=true;btn.textContent='Scanning 2.4GHz...';"
+                " list.innerHTML='<p class=\"empty\">Scanning nearby 2.4GHz Wi-Fi networks...</p>';"
+                " try{"
+                "  const r=await fetch('/wifi-scan');const nets=await r.json();"
+                "  if(!nets||!nets.length){list.innerHTML='<p class=\"empty\">No 2.4GHz networks found. Move closer to router or type SSID below.</p>';}"
+                "  else{list.innerHTML=nets.map(n=>{"
+                "   const q=n.rssi>=-65?'Strong':(n.rssi>=-78?'Good':'Weak');"
+                "   const lock=n.secured?'&#128274; ':'&#128246; ';"
+                "   const conn=n.connected?' <b style=\"color:#1d4ed8\">(Connected)</b>':'';"
+                "   const safe=n.ssid.replace(/\\\\/g,'\\\\\\\\').replace(/'/g,\"\\\\'\");"
+                "   return `<button type='button' class='net' onclick=\"selectNet('${safe}')\"><span>${lock}${n.ssid}${conn}</span><small>${q} (${n.rssi} dBm)</small></button>`;"
+                "  }).join('');}"
+                " }catch(e){list.innerHTML='<p class=\"empty\">Scan failed. Make sure you are connected to " + String(AP_SSID) + ".</p>';}"
+                " btn.disabled=false;btn.innerHTML='&#128260; Rescan 2.4GHz Wi-Fi';"
+                "}"
+                "async function submitWifi(ev){"
+                " ev.preventDefault();"
+                " const ssid=document.getElementById('ssid').value.trim();"
+                " const pass=document.getElementById('pass').value;"
+                " const cloud=document.getElementById('cloud').value.trim();"
+                " const dkey=document.getElementById('dkey').value.trim();"
+                " const box=document.getElementById('resultBox'),btn=document.getElementById('saveBtn');"
+                " if(!ssid)return false;"
+                " btn.disabled=true;btn.textContent='Connecting to '+ssid+'...';"
+                " box.className='msg wait';"
+                " box.innerHTML='&#9203; Connecting to <b>'+ssid+'</b>... Testing credentials (up to 12 seconds)...';"
+                " try{"
+                "  const body='ssid='+encodeURIComponent(ssid)+'&pass='+encodeURIComponent(pass)+'&cloud='+encodeURIComponent(cloud)+'&dkey='+encodeURIComponent(dkey);"
+                "  const r=await fetch('/wifi-save?format=json',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});"
+                "  const j=await r.json();"
+                "  if(j.connected){"
+                "   box.className='msg ok';"
+                "   box.innerHTML='&#9989; <b>Successfully Connected!</b><br>Network: <b>'+j.ssid+'</b><br>ESP32 IP: <b>http://'+j.ip+'</b> (or http://" + String(MDNS_NAME) + ".local)';"
+                "   document.getElementById('topStatus').innerHTML='&#9989; Connected to <b>'+j.ssid+'</b> (IP: <b>'+j.ip+'</b>)';"
+                "  }else{"
+                "   box.className='msg err';"
+                "   box.innerHTML='&#10060; <b>Failed to Connect to \"'+ssid+'\"</b><br>'+(j.message||'Please check your Wi-Fi password and make sure it is a 2.4GHz network.');"
+                "  }"
+                " }catch(e){"
+                "  box.className='msg err';"
+                "  box.innerHTML='&#9888; Connection test interrupted. Refresh this page to verify.';"
+                " }"
+                " btn.disabled=false;btn.textContent='Save & Connect';"
+                " return false;"
+                "}"
+                "</script></body></html>";
+  server.send(200, "text/html", html);
+}
+
+void handleWifiSave() {
+  if (server.hasArg("ssid")) { savedSsid = server.arg("ssid"); savedSsid.trim(); }
+  if (server.hasArg("pass")) { savedPass = server.arg("pass"); }
+  if (server.hasArg("cloud")) { cloudUrl = server.arg("cloud"); cloudUrl.trim(); while (cloudUrl.endsWith("/")) cloudUrl.remove(cloudUrl.length() - 1); }
+  if (server.hasArg("dkey")) { deviceKey = server.arg("dkey"); deviceKey.trim(); }
+  prefs.putString("wifi_ssid", savedSsid);
+  prefs.putString("wifi_pass", savedPass);
+  prefs.putString("cloud_url", cloudUrl);
+  prefs.putString("cloud_key", deviceKey);
+
+  bool wantsJson = (server.hasArg("format") && server.arg("format") == "json") ||
+                   (server.header("Accept").indexOf("application/json") >= 0);
+
+  bool connected = connectToSavedWifi(12000, true);
+  String ipStr = connected ? WiFi.localIP().toString() : "";
+  if (!connected) startCaptivePortalAp();
+
+  String msg = connected
+    ? ("Successfully connected to " + savedSsid + " (IP: " + ipStr + ")")
+    : ("Failed to connect to " + savedSsid + ". Please check the password and make sure it is a 2.4GHz Wi-Fi network.");
+
+  if (wantsJson) {
+    String json = "{\"success\":" + String(connected ? "true" : "false") +
+                  ",\"connected\":" + String(connected ? "true" : "false") +
+                  ",\"ssid\":" + jsonString(savedSsid.c_str()) +
+                  ",\"ip\":" + jsonString(ipStr.c_str()) +
+                  ",\"message\":" + jsonString(msg.c_str()) + "}";
+    sendJson(json);
+    return;
+  }
+  server.sendHeader("Location", "/wifi");
+  server.send(303, "text/plain", "");
+}
+
+void startBluetoothOnce() {
+  if (a2dpStarted) return;
+  a2dpStarted = true;
+  loadTarget();
+  a2dp.set_data_callback_in_frames(audioCallback);
+  a2dp.set_ssid_callback(onDeviceFound);
+  a2dp.set_valid_cod_service(ESP_BT_COD_SRVC_RENDERING);
+  a2dp.set_ssp_enabled(true);
+  a2dp.set_auto_reconnect(targetName[0] != 0);
+  a2dp.start();
+  Serial.print("Speaker: "); Serial.println(targetName[0] ? targetName : "(none, pick one in the app)");
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
+  pinMode(WIFI_RESET_BTN_PIN, INPUT_PULLUP);
   bootId = esp_random();
+  prefs.begin("speaker", false);
 
   sensor.begin();
   sensor.setResolution(12);                  // 0.0625 °C steps
@@ -416,21 +777,27 @@ void setup() {
 
   // Both at once: the TempAlarm hotspot (always there) and the home WiFi
   // (phones keep their internet). Reconnects by itself if the router restarts.
-  WiFi.mode(WIFI_AP_STA);
-  apOk = WiFi.softAP(AP_SSID, AP_PASS);
-  if (!apOk) Serial.println("WiFi hotspot FAILED to start");
+  WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+    if (event == ARDUINO_EVENT_WIFI_AP_STACONNECTED) Serial.println("Phone joined TempAlarm hotspot");
+    else if (event == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) Serial.println("Phone left TempAlarm hotspot");
+  });
   WiFi.setAutoReconnect(true);
-  if (strlen(HOME_WIFI_SSID) > 0) WiFi.begin(HOME_WIFI_SSID, HOME_WIFI_PASS);
-  if (MDNS.begin(MDNS_NAME)) MDNS.addService("http", "tcp", 80);
-  discovery.begin(DISCOVERY_PORT);
-  Serial.print("Hotspot '"); Serial.print(AP_SSID);
-  Serial.print("' at http://"); Serial.println(WiFi.softAPIP());
-  if (strlen(HOME_WIFI_SSID) > 0) {
-    Serial.printf("Joining home WiFi '%s' (http://%s.local)\n", HOME_WIFI_SSID, MDNS_NAME);
-  } else {
-    Serial.println("No wifi_secrets.h: hotspot only");
+  savedSsid = prefs.isKey("wifi_ssid") ? prefs.getString("wifi_ssid") : String(HOME_WIFI_SSID);
+  savedPass = prefs.isKey("wifi_ssid") ? prefs.getString("wifi_pass") : String(HOME_WIFI_PASS);
+  cloudUrl  = prefs.getString("cloud_url", "");
+  deviceKey = prefs.getString("cloud_key", "");
+  if (!connectToSavedWifi(12000)) {
+    startCaptivePortalAp();
   }
+  discovery.begin(DISCOVERY_PORT);
 
+  server.on("/", handleWifiPortalPage);
+  server.on("/wifi", handleWifiPortalPage);
+  server.on("/wifi-scan", handleWifiScanJson);
+  server.on("/wifi-save", HTTP_POST, handleWifiSave);
+  server.on("/generate_204", handleWifiPortalPage);
+  server.on("/hotspot-detect.html", handleWifiPortalPage);
+  server.on("/ncsi.txt", handleWifiPortalPage);
   server.on("/data", handleData);
   server.on("/events", handleEvents);
   server.on("/set", handleSet);
@@ -439,32 +806,56 @@ void setup() {
   server.on("/bt/devices", handleBtDevices);
   server.on("/bt/connect", handleBtConnect);
   server.on("/bt/forget", handleBtForget);
+  server.onNotFound(handleWifiPortalPage);
   server.begin();
 
-  prefs.begin("speaker", false);
-  loadTarget();
-  a2dp.set_data_callback_in_frames(audioCallback);
-  a2dp.set_ssid_callback(onDeviceFound);
-  // Only list devices that *play* audio (speakers, headphones). The library's
-  // default also lets through anything with the general "audio" service, so
-  // laptops and phones showed up in the app's speaker list.
-  a2dp.set_valid_cod_service(ESP_BT_COD_SRVC_RENDERING);
-  // Modern speakers pair with Secure Simple Pairing ("just works", no PIN);
-  // the library auto-confirms it. Legacy PIN pairing still works too.
-  a2dp.set_ssp_enabled(true);
-  a2dp.set_auto_reconnect(targetName[0] != 0);   // reconnect to the last speaker only if one is saved
-  a2dp.start();
-  Serial.print("Speaker: "); Serial.println(targetName[0] ? targetName : "(none, pick one in the app)");
+  if (!isCaptivePortalActive) startBluetoothOnce();
 }
 
 void loop() {
+  if (isCaptivePortalActive) {
+    dnsServer.processNextRequest();
+    if (WiFi.status() == WL_CONNECTED) {
+      isCaptivePortalActive = false;
+      dnsServer.stop();
+      WiFi.mode(WIFI_STA);
+      startBluetoothOnce();
+      Serial.print("[WiFiManager] Connected to saved Wi-Fi! IP: ");
+      Serial.println(WiFi.localIP());
+    }
+  }
+
+  static unsigned long lastWifiRetryMs = 0;
+  static unsigned long wifiLostSinceMs = 0;
+  if (savedSsid.length() > 0 && WiFi.status() != WL_CONNECTED) {
+    if (wifiLostSinceMs == 0) wifiLostSinceMs = millis();
+    if (millis() - lastWifiRetryMs >= 20000) {
+      lastWifiRetryMs = millis();
+      WiFi.disconnect(false, false);
+      if (!isCaptivePortalActive && (millis() - wifiLostSinceMs >= 60000)) {
+        startCaptivePortalAp();
+      }
+      WiFi.begin(savedSsid.c_str(), savedPass.c_str());
+    }
+  } else {
+    wifiLostSinceMs = 0;
+  }
+
   server.handleClient();
   answerDiscovery();
+  checkSerialWifiCommand();
+  checkBootButtonWifiReset();
 
   static unsigned long lastRead = 0;
   if (millis() - lastRead >= 2000) {         // every 2 s (sensor needs at least 750 ms)
     lastRead = millis();
     readSensor();
+  }
+
+  static unsigned long lastCloudPush = 0;
+  if (millis() - lastCloudPush >= 3000) {
+    lastCloudPush = millis();
+    pushToCloud();
   }
 
   if (status != NORMAL && millis() - lastAlert >= ALERT_REPEAT_MS) triggerAlert();
