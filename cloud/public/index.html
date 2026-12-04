@@ -101,7 +101,7 @@
       </svg>
       <div id="temp" class="temp">--.- °C</div>
       <div id="statusBadge" class="status NORMAL">NORMAL</div>
-      <div class="test-row">
+      <div id="testRow" class="test-row" style="display:none">
         <button class="icon-btn" onclick="testSound('HOT')">Test Hot</button>
         <button class="icon-btn" onclick="testSound('COLD')">Test Cold</button>
         <button class="icon-btn" onclick="testSound('NORMAL')">Test Normal</button>
@@ -210,6 +210,7 @@
       const btn = document.getElementById('demoBtn');
       btn.textContent = demoMode ? 'Exit demo' : 'Demo';
       btn.className = 'icon-btn' + (demoMode ? ' on' : '');
+      document.getElementById('testRow').style.display = demoMode ? 'flex' : 'none';
       silencedStatus = null;
       historyPts = [];
       demoStep = 0;
