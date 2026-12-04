@@ -767,9 +767,10 @@ class HttpSource implements SensorSource {
   DateTime _lastSearch = DateTime(0);
 
   Future<String> _fetch(String url, String path) async {
-    final res = await _client
-        .get(Uri.parse('$url$path'))
-        .timeout(const Duration(seconds: 3));
+    final timeout = url.startsWith('https://')
+        ? const Duration(seconds: 10)
+        : const Duration(seconds: 3);
+    final res = await _client.get(Uri.parse('$url$path')).timeout(timeout);
     if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
     return res.body;
   }
@@ -2459,7 +2460,11 @@ class _Header extends StatelessWidget {
                 child: Wordmark(style: context.t.title),
               ),
               const SizedBox(height: 6),
-              _LinkPill(link: monitor.link, demo: monitor.demo),
+              _LinkPill(
+                link: monitor.link,
+                demo: monitor.demo,
+                onExitDemo: monitor.demo ? () => monitor.setDemo(false) : null,
+              ),
             ],
           ),
         ),
@@ -2487,10 +2492,11 @@ class _Header extends StatelessWidget {
 }
 
 class _LinkPill extends StatelessWidget {
-  const _LinkPill({required this.link, required this.demo});
+  const _LinkPill({required this.link, required this.demo, this.onExitDemo});
 
   final Link link;
   final bool demo;
+  final VoidCallback? onExitDemo;
 
   @override
   Widget build(BuildContext context) {
@@ -2519,6 +2525,24 @@ class _LinkPill extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(text, style: context.t.caption.copyWith(color: color)),
+          if (demo && onExitDemo != null) ...[
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: onExitDemo,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: c.surfaceHigh,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: c.line),
+                ),
+                child: Text(
+                  'Exit demo',
+                  style: context.t.caption.copyWith(color: c.text),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -2588,10 +2612,10 @@ class _ConnectCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             offline
-                ? 'Put this phone on the same WiFi as the sensor (your home '
-                      'WiFi), or join the sensor’s own "TempAlarm" WiFi '
-                      '(password 12345678). The app keeps looking.'
-                : 'Looking for the sensor on this WiFi…',
+                ? 'Could not reach the sensor on your local network or cloud. '
+                      'Make sure the sensor is powered on and connected to the '
+                      'internet or the same WiFi.'
+                : 'Looking for the sensor…',
             style: t.body,
           ),
           if (offline) ...[
@@ -6054,8 +6078,8 @@ class _SpeakerSheetState extends State<_SpeakerSheet> {
       setState(() {
         _scanning = false;
         _error =
-            "Couldn't reach the sensor. Check that this phone is on the "
-            'TempAlarm WiFi.';
+            "Couldn't reach the sensor. Make sure this phone and the sensor "
+            'are on the same network.';
       });
       return;
     }
@@ -6148,8 +6172,8 @@ class _SpeakerSheetState extends State<_SpeakerSheet> {
                 color: c.hot,
                 title: 'Sensor offline',
                 body:
-                    'The sensor does the Bluetooth scan, so connect to the '
-                    'TempAlarm WiFi first.',
+                    'The sensor does the Bluetooth scan, so make sure it is '
+                    'online and reachable first.',
               )
             else ...[
               AnimatedSize(
