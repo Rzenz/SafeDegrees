@@ -53,6 +53,8 @@ const char* AP_SSID      = "SafeDegrees-Setup";      // open setup hotspot (matc
 const char* MDNS_NAME    = "tempalarm";
 const uint16_t DISCOVERY_PORT = 4210;
 const int WIFI_RESET_BTN_PIN  = 0;       // Onboard BOOT button (GPIO0) - hold 3s to reset Wi-Fi
+const char* DEFAULT_CLOUD_URL  = "https://safedegrees.onrender.com";
+const char* DEFAULT_DEVICE_KEY = "sd_live_9f4k2m8p7x3q6w1z";
 
 #define SENSOR_PIN  4                    // DS18B20 data (yellow) wire
 #define LED_PIN     2
@@ -281,21 +283,31 @@ void handleData() {
   sendJson(buildStatusJson());
 }
 
+WiFiClientSecure cloudTls;
+HTTPClient cloudHttp;
+
 void pushToCloud() {
   if (cloudUrl.length() <= 5 || WiFi.status() != WL_CONNECTED) return;
-  HTTPClient http;
-  WiFiClientSecure tls;
+  WiFi.setSleep(a2dpStarted);  // keep Wi-Fi awake in cloud mode for zero-drop pushes
   String endpoint = cloudUrl + "/api/ingest";
+  cloudTls.setInsecure();
+  cloudHttp.setReuse(true);
   bool ok = endpoint.startsWith("https://")
-    ? (tls.setInsecure(), http.begin(tls, endpoint))
-    : http.begin(endpoint);
+    ? cloudHttp.begin(cloudTls, endpoint)
+    : cloudHttp.begin(endpoint);
   if (!ok) return;
-  http.setTimeout(2500);
-  http.addHeader("Content-Type", "application/json");
-  if (deviceKey.length() > 0) http.addHeader("x-device-key", deviceKey);
-  int code = http.POST(buildStatusJson());
+  cloudHttp.setTimeout(6000);
+  cloudHttp.addHeader("Content-Type", "application/json");
+  if (deviceKey.length() > 0) cloudHttp.addHeader("x-device-key", deviceKey);
+  int code = cloudHttp.POST(buildStatusJson());
+  static int lastCloudCode = -999;
+  if (code != lastCloudCode) {
+    lastCloudCode = code;
+    Serial.printf("Cloud push -> %s (HTTP %d: %s, heap:%u)\n",
+                  endpoint.c_str(), code, code < 0 ? cloudHttp.errorToString(code).c_str() : "OK", ESP.getFreeHeap());
+  }
   if (code == 200) {
-    String resp = http.getString();
+    String resp = cloudHttp.getString();
     int sIdx = resp.indexOf("\"set\"");
     if (sIdx >= 0) {
       int hIdx = resp.indexOf("\"hot\":", sIdx);
@@ -304,8 +316,9 @@ void pushToCloud() {
       if (cIdx > 0) coldThreshold = resp.substring(cIdx + 7).toFloat();
       if (coldThreshold >= hotThreshold) coldThreshold = hotThreshold - 1;
     }
+  } else {
+    cloudHttp.end();
   }
-  http.end();
 }
 
 // /events?since=12  -> events with id > 12 (only the last 100 are kept)
@@ -344,6 +357,7 @@ void handleTest() {  // /test?v=hot  or  /test?v=cold
 // /bt/scan -> start listing nearby speakers. Discovery can't run while a speaker is
 // connected, so the current speaker is paused for the scan and reconnects afterwards.
 void handleBtScan() {
+  startBluetoothOnce();
   portENTER_CRITICAL(&btMux);
   foundCount = 0;
   scanStart = millis();
@@ -375,6 +389,7 @@ void handleBtDevices() {
 
 // /bt/connect?addr=aa:bb:cc:dd:ee:ff&name=JBL%20GO%203 -> save and connect
 void handleBtConnect() {
+  startBluetoothOnce();
   uint8_t addr[6];
   bool hasAddr = parseAddr(server.arg("addr"), addr);
   String name = server.arg("name");
@@ -785,7 +800,9 @@ void setup() {
   savedSsid = prefs.isKey("wifi_ssid") ? prefs.getString("wifi_ssid") : String(HOME_WIFI_SSID);
   savedPass = prefs.isKey("wifi_ssid") ? prefs.getString("wifi_pass") : String(HOME_WIFI_PASS);
   cloudUrl  = prefs.getString("cloud_url", "");
+  if (cloudUrl.length() == 0) cloudUrl = String(DEFAULT_CLOUD_URL);
   deviceKey = prefs.getString("cloud_key", "");
+  if (deviceKey.length() == 0) deviceKey = String(DEFAULT_DEVICE_KEY);
   if (!connectToSavedWifi(12000)) {
     startCaptivePortalAp();
   }
@@ -809,7 +826,9 @@ void setup() {
   server.onNotFound(handleWifiPortalPage);
   server.begin();
 
-  if (!isCaptivePortalActive) startBluetoothOnce();
+  // A2DP uses ~100 KB RAM, leaving too little heap (~35 KB) for HTTPS TLS.
+  // In cloud mode, defer Bluetooth until /bt/scan or /bt/connect is requested.
+  if (!isCaptivePortalActive && cloudUrl.length() <= 5) startBluetoothOnce();
 }
 
 void loop() {
@@ -819,7 +838,7 @@ void loop() {
       isCaptivePortalActive = false;
       dnsServer.stop();
       WiFi.mode(WIFI_STA);
-      startBluetoothOnce();
+      if (cloudUrl.length() <= 5) startBluetoothOnce();
       Serial.print("[WiFiManager] Connected to saved Wi-Fi! IP: ");
       Serial.println(WiFi.localIP());
     }
@@ -853,7 +872,7 @@ void loop() {
   }
 
   static unsigned long lastCloudPush = 0;
-  if (millis() - lastCloudPush >= 3000) {
+  if (millis() - lastCloudPush >= 4000) {
     lastCloudPush = millis();
     pushToCloud();
   }

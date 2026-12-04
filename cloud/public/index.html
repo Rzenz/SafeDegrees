@@ -20,14 +20,15 @@
     }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:24px 18px; min-height:100vh; display:flex; align-items:center; justify-content:center; transition:background .2s,color .2s; }
-    .layout { width:100%; max-width:1280px; margin:0 auto; display:grid; grid-template-columns:280px minmax(0,580px) 280px; gap:20px; align-items:start; justify-content:center; }
+    .layout { width:100%; max-width:1520px; margin:0 auto; display:grid; grid-template-columns:260px minmax(0,540px) 260px 320px; gap:18px; align-items:start; justify-content:center; }
     .wrap { width:100%; display:grid; gap:14px; }
     .side { display:grid; gap:14px; }
-    @media (max-width: 1080px) {
+    @media (max-width: 1320px) {
       body { align-items:flex-start; }
       .layout { grid-template-columns:minmax(0,600px); }
       .side-left { order:2; }
       .side-right { order:3; }
+      .side-docs { order:4; }
     }
     .head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
     .brand { display:flex; align-items:center; gap:10px; }
@@ -233,6 +234,9 @@
           Download Android APK
         </a>
       </div>
+    </aside>
+
+    <aside class="side side-docs">
       <div class="card">
         <h2>Project Overview</h2>
         <a href="/docs/banner.svg" target="_blank" rel="noopener noreferrer">
