@@ -314,6 +314,7 @@
     let historyPts = [];
     let eventFilter = 'ALL';
     let lastEvents = [];
+    let lastEventCount = -1;
 
     if (localStorage.getItem('sd_theme') === 'light') {
       document.body.classList.add('light');
@@ -477,8 +478,11 @@
           lastEvents = demoEvents;
         } else {
           d = await (await fetch('/data')).json();
-          const ev = await (await fetch('/events?since=0')).json();
-          lastEvents = ev.events || [];
+          if (d.events !== lastEventCount) {
+            lastEventCount = d.events;
+            const ev = await (await fetch('/events?since=0')).json();
+            lastEvents = ev.events || [];
+          }
         }
 
         const pill = document.getElementById('onlinePill');
@@ -529,8 +533,11 @@
       refresh();
     }
 
-    refresh();
-    setInterval(refresh, 1000);
+    async function pollLoop() {
+      await refresh();
+      setTimeout(pollLoop, 400);
+    }
+    pollLoop();
   </script>
 </body>
 </html>
