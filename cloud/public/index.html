@@ -350,6 +350,7 @@
       silencedStatus = null;
       historyPts = [];
       demoStep = 0;
+      if (!demoMode) fetch('/api/demo?status=OFF').catch(() => {});
       refresh();
     }
 
@@ -380,6 +381,7 @@
 
     function testSound(kind) {
       if (!soundEnabled) toggleSound();
+      if (demoMode) fetch('/api/demo?status=' + encodeURIComponent(kind)).catch(() => {});
       stopLooping();
       sfx.NORMAL.pause(); sfx.NORMAL.currentTime = 0;
       const clip = sfx[kind];
@@ -510,6 +512,9 @@
         renderChart(d.hot, d.cold);
         renderEvents();
         syncAudio(prevStatus, nextStatus);
+        if (demoMode && nextStatus !== prevStatus) {
+          fetch('/api/demo?status=' + encodeURIComponent(nextStatus)).catch(() => {});
+        }
         prevStatus = nextStatus;
       } catch (_) {}
     }

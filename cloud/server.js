@@ -79,6 +79,7 @@ let eventLog = [];
 let eventSeq = 0;
 let lastStatus = null;
 let pendingSet = null; // { hot?, cold? } queued from web/app for ESP32 to apply
+let demoLed = '';      // '', 'HOT', 'COLD', or 'NORMAL' when web Demo mode is active
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
@@ -128,12 +129,18 @@ app.post('/api/ingest', async (req, res) => {
     );
   }
 
-  const reply = { ok: true };
+  const reply = { ok: true, led: demoLed };
   if (pendingSet) {
     reply.set = pendingSet;
     pendingSet = null;
   }
   res.json(reply);
+});
+
+app.get('/api/demo', (req, res) => {
+  const s = String(req.query.status || '').toUpperCase();
+  demoLed = ['HOT', 'COLD', 'NORMAL'].includes(s) ? s : '';
+  res.json({ ok: true, led: demoLed });
 });
 
 // Matches ESP32 /data endpoint so both the website and Flutter app work seamlessly
