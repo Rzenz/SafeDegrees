@@ -494,25 +494,27 @@
           pill.className = 'pill' + (d.online ? ' on' : '');
         }
 
-        const nextStatus = d.status || 'NORMAL';
-        document.getElementById('temp').textContent = (typeof d.temperature === 'number') ? d.temperature.toFixed(1) + ' °C' : '--.- °C';
+        const isLive = demoMode || d.online;
+        const nextStatus = isLive ? (d.status || 'NORMAL') : 'NORMAL';
+        const showTemp = isLive && typeof d.temperature === 'number';
+        document.getElementById('temp').textContent = showTemp ? d.temperature.toFixed(1) + ' °C' : '--.- °C';
         const badge = document.getElementById('statusBadge');
-        badge.textContent = nextStatus;
+        badge.textContent = isLive ? nextStatus : 'OFFLINE';
         badge.className = 'status ' + nextStatus;
-        document.getElementById('sensorState').textContent = d.sensor ? 'Connected' : 'Not detected';
+        document.getElementById('sensorState').textContent = isLive ? (d.sensor ? 'Connected' : 'Not detected') : 'Offline';
         document.getElementById('rangeState').textContent = `${d.cold}–${d.hot} °C`;
-        document.getElementById('speakerState').textContent = d.speaker ? (d.speakerName || 'Connected') : 'Disconnected';
+        document.getElementById('speakerState').textContent = isLive ? (d.speaker ? (d.speakerName || 'Connected') : 'Disconnected') : '--';
         document.getElementById('probeBanner').style.display = (!demoMode && d.online && !d.sensor) ? 'flex' : 'none';
 
         if (!touchedInputs) {
           document.getElementById('hotIn').value = d.hot;
           document.getElementById('coldIn').value = d.cold;
         }
-        if (typeof d.temperature === 'number') {
+        if (showTemp) {
           historyPts.push(d.temperature);
           if (historyPts.length > 60) historyPts.shift();
         }
-        updateGauge(d.temperature, nextStatus);
+        updateGauge(showTemp ? d.temperature : null, nextStatus);
         renderChart(d.hot, d.cold);
         renderEvents();
         syncAudio(prevStatus, nextStatus);
