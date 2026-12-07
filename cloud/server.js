@@ -81,10 +81,24 @@ let lastStatus = null;
 let pendingSet = null; // { hot?, cold? } queued from web/app for ESP32 to apply
 let demoLed = '';      // '', 'HOT', 'COLD', or 'NORMAL' when web Demo mode is active
 let silencedStatus = ''; // 'HOT' or 'COLD' when user pressed Silence on live alarm
+let lastDbStateAt = 0;
+
+function persistState(snap) {
+  if (!pool) return;
+  pool.query(
+    `INSERT INTO safedegrees_state(id, temperature, sensor, status, hot, cold, speaker, speaker_name, boot, updated_at)
+     VALUES(1,$1,$2,$3,$4,$5,$6,$7,$8,NOW())
+     ON CONFLICT (id) DO UPDATE SET
+       temperature=EXCLUDED.temperature, sensor=EXCLUDED.sensor, status=EXCLUDED.status,
+       hot=EXCLUDED.hot, cold=EXCLUDED.cold, speaker=EXCLUDED.speaker,
+       speaker_name=EXCLUDED.speaker_name, boot=EXCLUDED.boot, updated_at=NOW()`,
+    [snap.temperature, snap.sensor, snap.status, snap.hot, snap.cold, snap.speaker, snap.speakerName, snap.boot]
+  ).catch((err) => console.error('DB state error:', err.message));
+}
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
-app.post('/api/ingest', async (req, res) => {
+app.post('/api/ingest', (req, res) => {
   if (INGEST_KEY && req.header('x-device-key') !== INGEST_KEY) {
     return res.status(401).json({ error: 'unauthorized' });
   }
@@ -92,16 +106,18 @@ app.post('/api/ingest', async (req, res) => {
   const now = Date.now();
   const status = ['HOT', 'COLD', 'NORMAL'].includes(b.status) ? b.status : 'NORMAL';
   const temp = typeof b.temperature === 'number' ? b.temperature : null;
+  const statusChanged = lastStatus !== null && status !== lastStatus;
 
-  if (lastStatus !== null && status !== lastStatus && temp !== null) {
-    if (pool) {
-      const ins = await pool.query('INSERT INTO safedegrees_events(status, temp) VALUES($1, $2) RETURNING id', [status, temp]);
-      eventSeq = ins.rows[0].id;
-    } else {
-      eventSeq++;
-    }
-    eventLog.push({ id: eventSeq, status, temp, time: now });
+  if (statusChanged && temp !== null) {
+    eventSeq++;
+    const ev = { id: eventSeq, status, temp, time: now };
+    eventLog.push(ev);
     if (eventLog.length > MAX_EVENTS) eventLog.shift();
+    if (pool) {
+      pool.query('INSERT INTO safedegrees_events(status, temp) VALUES($1, $2) RETURNING id', [status, temp])
+        .then((ins) => { if (ins.rows[0]) { ev.id = ins.rows[0].id; eventSeq = Math.max(eventSeq, ev.id); latest.events = eventSeq; } })
+        .catch((err) => console.error('DB event error:', err.message));
+    }
   }
   lastStatus = status;
   if (silencedStatus && status !== silencedStatus) silencedStatus = '';
@@ -119,18 +135,6 @@ app.post('/api/ingest', async (req, res) => {
     updatedAt: now,
   };
 
-  if (pool) {
-    await pool.query(
-      `INSERT INTO safedegrees_state(id, temperature, sensor, status, hot, cold, speaker, speaker_name, boot, updated_at)
-       VALUES(1,$1,$2,$3,$4,$5,$6,$7,$8,NOW())
-       ON CONFLICT (id) DO UPDATE SET
-         temperature=EXCLUDED.temperature, sensor=EXCLUDED.sensor, status=EXCLUDED.status,
-         hot=EXCLUDED.hot, cold=EXCLUDED.cold, speaker=EXCLUDED.speaker,
-         speaker_name=EXCLUDED.speaker_name, boot=EXCLUDED.boot, updated_at=NOW()`,
-      [latest.temperature, latest.sensor, latest.status, latest.hot, latest.cold, latest.speaker, latest.speakerName, latest.boot]
-    );
-  }
-
   const led = demoLed || (silencedStatus && status === silencedStatus ? 'NORMAL' : '');
   const reply = { ok: true, led };
   if (pendingSet) {
@@ -138,6 +142,11 @@ app.post('/api/ingest', async (req, res) => {
     pendingSet = null;
   }
   res.json(reply);
+
+  if (statusChanged || now - lastDbStateAt >= 5000) {
+    lastDbStateAt = now;
+    persistState(latest);
+  }
 });
 
 app.get('/api/demo', (req, res) => {

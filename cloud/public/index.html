@@ -556,9 +556,6 @@
         renderChart(d.hot, d.cold);
         renderEvents();
         syncAudio(prevStatus, nextStatus);
-        if (demoMode && nextStatus !== prevStatus) {
-          fetch('/api/demo?status=' + encodeURIComponent(nextStatus)).catch(() => {});
-        }
         prevStatus = nextStatus;
       } catch (_) {}
     }
