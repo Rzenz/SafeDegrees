@@ -132,7 +132,6 @@
       <div class="head-actions">
         <button id="themeBtn" class="icon-btn" onclick="toggleTheme()">Light</button>
         <button id="soundBtn" class="icon-btn" onclick="toggleSound()">Enable Sound</button>
-        <button id="demoBtn" class="icon-btn" onclick="toggleDemo()">Arlindo Mayor</button>
         <span id="onlinePill" class="pill">Offline</span>
       </div>
     </div>
@@ -163,6 +162,7 @@
         <button class="icon-btn" data-test="HOT" onclick="testSound('HOT')">Test Hot</button>
         <button class="icon-btn" data-test="COLD" onclick="testSound('COLD')">Test Cold</button>
         <button class="icon-btn" data-test="NORMAL" onclick="testSound('NORMAL')">Test Normal</button>
+        <button class="icon-btn" onclick="toggleDemo()">Exit demo</button>
       </div>
       <div class="meta">
         <span>Sensor: <b id="sensorState">--</b></span>
@@ -222,7 +222,7 @@
           <li class="team-item"><span class="avatar">LR</span>Lexton Norail Ragasa</li>
           <li class="team-item"><span class="avatar">MT</span>Marnol Jay Tolo</li>
           <li class="team-item"><span class="avatar">ET</span>Erickson Tiu</li>
-          <li class="team-item"><span class="avatar">AM</span>Arlindo Mayor</li>
+          <li class="team-item" onclick="toggleDemo()" style="cursor:pointer"><span class="avatar">AM</span>Arlindo Mayor</li>
           <li class="team-item"><span class="avatar">LA</span>Lurinylle Clark Ardiente</li>
         </ul>
       </div>
@@ -350,9 +350,6 @@
 
     function toggleDemo() {
       demoMode = !demoMode;
-      const btn = document.getElementById('demoBtn');
-      btn.textContent = demoMode ? 'Exit demo' : 'Arlindo Mayor';
-      btn.className = 'icon-btn' + (demoMode ? ' on' : '');
       document.getElementById('testRow').style.display = demoMode ? 'flex' : 'none';
       demoPinnedStatus = null;
       demoEvents = [];
