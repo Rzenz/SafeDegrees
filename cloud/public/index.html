@@ -309,7 +309,6 @@
     let prevStatus = 'NORMAL';
     let playingKey = null;
     let demoMode = false;
-    let demoStep = 0;
     let demoPinnedStatus = null;
     let demoEvents = [];
     let historyPts = [];
@@ -356,7 +355,6 @@
       btn.className = 'icon-btn' + (demoMode ? ' on' : '');
       document.getElementById('testRow').style.display = demoMode ? 'flex' : 'none';
       demoPinnedStatus = null;
-      demoStep = 0;
       demoEvents = [];
       historyPts = [];
       lastEvents = [];
@@ -399,6 +397,11 @@
       silencedStatus = prevStatus;
       stopLooping();
       document.getElementById('ringBanner').className = 'banner';
+      if (demoMode) {
+        fetch('/api/demo?status=OFF').catch(() => {});
+      } else if (prevStatus === 'HOT' || prevStatus === 'COLD') {
+        fetch('/api/silence?status=' + encodeURIComponent(prevStatus)).catch(() => {});
+      }
     }
 
     function testSound(kind) {
@@ -491,19 +494,11 @@
     function nextDemoReading() {
       const hot = Number(document.getElementById('hotIn').value) || 35;
       const cold = Number(document.getElementById('coldIn').value) || 20;
-      let t, s;
-      if (demoPinnedStatus) {
-        s = demoPinnedStatus;
-        t = s === 'HOT' ? Math.max(hot + 2, 37.0)
-          : s === 'COLD' ? Math.min(cold - 2, 18.0)
-          : Number(((hot + cold) / 2).toFixed(1));
-      } else {
-        demoStep = (demoStep + 1) % 18;
-        const temps = [27.4, 28.9, 31.5, 36.2, 37.1, 36.8, 33.0, 28.2, 24.5, 19.1, 18.2, 18.8, 22.0, 26.4, 27.1, 27.3, 27.0, 26.8];
-        t = temps[demoStep];
-        s = t >= hot ? 'HOT' : t <= cold ? 'COLD' : 'NORMAL';
-      }
-      if (s !== prevStatus) {
+      const s = demoPinnedStatus || 'NORMAL';
+      const t = s === 'HOT' ? Math.max(hot + 2, 37.0)
+        : s === 'COLD' ? Math.min(cold - 2, 18.0)
+        : Number(((hot + cold) / 2).toFixed(1));
+      if (demoPinnedStatus && s !== prevStatus) {
         demoEvents.push({ id: demoEvents.length + 1, status: s, temp: t, ago: 0 });
         if (demoEvents.length > 50) demoEvents.shift();
       }

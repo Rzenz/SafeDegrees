@@ -80,6 +80,7 @@ let eventSeq = 0;
 let lastStatus = null;
 let pendingSet = null; // { hot?, cold? } queued from web/app for ESP32 to apply
 let demoLed = '';      // '', 'HOT', 'COLD', or 'NORMAL' when web Demo mode is active
+let silencedStatus = ''; // 'HOT' or 'COLD' when user pressed Silence on live alarm
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
@@ -103,6 +104,7 @@ app.post('/api/ingest', async (req, res) => {
     if (eventLog.length > MAX_EVENTS) eventLog.shift();
   }
   lastStatus = status;
+  if (silencedStatus && status !== silencedStatus) silencedStatus = '';
 
   latest = {
     temperature: temp,
@@ -129,7 +131,8 @@ app.post('/api/ingest', async (req, res) => {
     );
   }
 
-  const reply = { ok: true, led: demoLed };
+  const led = demoLed || (silencedStatus && status === silencedStatus ? 'NORMAL' : '');
+  const reply = { ok: true, led };
   if (pendingSet) {
     reply.set = pendingSet;
     pendingSet = null;
@@ -141,6 +144,12 @@ app.get('/api/demo', (req, res) => {
   const s = String(req.query.status || '').toUpperCase();
   demoLed = ['HOT', 'COLD', 'NORMAL'].includes(s) ? s : '';
   res.json({ ok: true, led: demoLed });
+});
+
+app.get('/api/silence', (req, res) => {
+  const s = String(req.query.status || '').toUpperCase();
+  silencedStatus = ['HOT', 'COLD'].includes(s) ? s : '';
+  res.json({ ok: true, silencedStatus });
 });
 
 // Matches ESP32 /data endpoint so both the website and Flutter app work seamlessly
