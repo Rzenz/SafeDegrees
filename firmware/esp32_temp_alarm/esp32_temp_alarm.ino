@@ -56,8 +56,10 @@ const int WIFI_RESET_BTN_PIN  = 0;       // Onboard BOOT button (GPIO0) - hold 3
 const char* DEFAULT_CLOUD_URL  = "https://safedegrees.onrender.com";
 const char* DEFAULT_DEVICE_KEY = "sd_live_9f4k2m8p7x3q6w1z";
 
-#define SENSOR_PIN  4                    // DS18B20 data (yellow) wire
-#define LED_PIN     2
+#define SENSOR_PIN   4                   // DS18B20 data (yellow) wire
+#define LED_PIN      2                   // onboard status LED
+#define BLUE_LED_PIN 19                  // external Blue LED (COLD) + 220/330 ohm resistor
+#define RED_LED_PIN  21                  // external Red LED (HOT)   + 220/330 ohm resistor
 
 float hotThreshold  = 35.0;              // °C and above = HOT  (changeable from app)
 float coldThreshold = 20.0;              // °C and below = COLD (changeable from app)
@@ -78,6 +80,7 @@ String savedSsid = "";
 String savedPass = "";
 String cloudUrl  = "";
 String deviceKey = "";
+String demoLedOverride = "";  // "", "HOT", "COLD", or "NORMAL" from web demo mode
 bool isCaptivePortalActive = false;
 bool a2dpStarted = false;
 
@@ -308,6 +311,12 @@ void pushToCloud() {
   }
   if (code == 200) {
     String resp = cloudHttp.getString();
+    int lIdx = resp.indexOf("\"led\":\"");
+    if (lIdx >= 0) {
+      int lEnd = resp.indexOf('"', lIdx + 7);
+      if (lEnd > lIdx + 7) demoLedOverride = resp.substring(lIdx + 7, lEnd);
+      else demoLedOverride = "";
+    }
     int sIdx = resp.indexOf("\"set\"");
     if (sIdx >= 0) {
       int hIdx = resp.indexOf("\"hot\":", sIdx);
@@ -780,12 +789,20 @@ void startBluetoothOnce() {
 void setup() {
   Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
+  pinMode(RED_LED_PIN, OUTPUT);
+  pinMode(BLUE_LED_PIN, OUTPUT);
+  // 300 ms LED wiring check on boot (Red = D21, Blue = D19)
+  digitalWrite(RED_LED_PIN, HIGH);
+  digitalWrite(BLUE_LED_PIN, HIGH);
+  delay(300);
+  digitalWrite(RED_LED_PIN, LOW);
+  digitalWrite(BLUE_LED_PIN, LOW);
   pinMode(WIFI_RESET_BTN_PIN, INPUT_PULLUP);
   bootId = esp_random();
   prefs.begin("speaker", false);
 
   sensor.begin();
-  sensor.setResolution(12);                  // 0.0625 °C steps
+  sensor.setResolution(10);                  // 0.25 °C steps (~187 ms conversion)
   sensor.setWaitForConversion(false);        // non-blocking
   sensor.requestTemperatures();
   Serial.printf("DS18B20 sensors found: %d\n", sensor.getDeviceCount());
@@ -866,20 +883,25 @@ void loop() {
   checkBootButtonWifiReset();
 
   static unsigned long lastRead = 0;
-  if (millis() - lastRead >= 2000) {         // every 2 s (sensor needs at least 750 ms)
+  static Status lastPushedStatus = NORMAL;
+  if (millis() - lastRead >= 250) {          // every 250 ms (10-bit needs ~187 ms)
     lastRead = millis();
     readSensor();
   }
 
   static unsigned long lastCloudPush = 0;
-  if (millis() - lastCloudPush >= 4000) {
+  if (status != lastPushedStatus || millis() - lastCloudPush >= 300) {
     lastCloudPush = millis();
+    lastPushedStatus = status;
     pushToCloud();
   }
 
   if (status != NORMAL && millis() - lastAlert >= ALERT_REPEAT_MS) triggerAlert();
 
   updateBluetooth();
-  // LED: on while HOT/COLD, fast blink if the sensor isn't reading
-  digitalWrite(LED_PIN, !sensorOk ? (millis() / 150) % 2 : status != NORMAL ? HIGH : LOW);
+  // LEDs: onboard LED on while HOT/COLD (fast blink if sensor missing); external Red=D21 (HOT), Blue=D19 (COLD)
+  Status ledStatus = demoLedOverride == "HOT" ? HOT : demoLedOverride == "COLD" ? COLD : demoLedOverride == "NORMAL" ? NORMAL : status;
+  digitalWrite(LED_PIN, !sensorOk ? (millis() / 150) % 2 : ledStatus != NORMAL ? HIGH : LOW);
+  digitalWrite(RED_LED_PIN, ledStatus == HOT ? HIGH : LOW);
+  digitalWrite(BLUE_LED_PIN, ledStatus == COLD ? HIGH : LOW);
 }

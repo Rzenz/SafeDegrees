@@ -160,9 +160,9 @@
       <div id="temp" class="temp">--.- °C</div>
       <div id="statusBadge" class="status NORMAL">NORMAL</div>
       <div id="testRow" class="test-row" style="display:none">
-        <button class="icon-btn" onclick="testSound('HOT')">Test Hot</button>
-        <button class="icon-btn" onclick="testSound('COLD')">Test Cold</button>
-        <button class="icon-btn" onclick="testSound('NORMAL')">Test Normal</button>
+        <button class="icon-btn" data-test="HOT" onclick="testSound('HOT')">Test Hot</button>
+        <button class="icon-btn" data-test="COLD" onclick="testSound('COLD')">Test Cold</button>
+        <button class="icon-btn" data-test="NORMAL" onclick="testSound('NORMAL')">Test Normal</button>
       </div>
       <div class="meta">
         <span>Sensor: <b id="sensorState">--</b></span>
@@ -310,6 +310,7 @@
     let playingKey = null;
     let demoMode = false;
     let demoStep = 0;
+    let demoPinnedStatus = null;
     let demoEvents = [];
     let historyPts = [];
     let eventFilter = 'ALL';
@@ -342,16 +343,36 @@
       renderEvents();
     }
 
+    function updateTestButtons() {
+      document.querySelectorAll('#testRow [data-test]').forEach(b => {
+        b.classList.toggle('on', demoMode && b.dataset.test === demoPinnedStatus);
+      });
+    }
+
     function toggleDemo() {
       demoMode = !demoMode;
       const btn = document.getElementById('demoBtn');
       btn.textContent = demoMode ? 'Exit demo' : 'Demo';
       btn.className = 'icon-btn' + (demoMode ? ' on' : '');
       document.getElementById('testRow').style.display = demoMode ? 'flex' : 'none';
-      silencedStatus = null;
-      historyPts = [];
+      demoPinnedStatus = null;
       demoStep = 0;
-      if (!demoMode) fetch('/api/demo?status=OFF').catch(() => {});
+      demoEvents = [];
+      historyPts = [];
+      lastEvents = [];
+      lastEventCount = -1;
+      silencedStatus = null;
+      prevStatus = 'NORMAL';
+      stopLooping();
+      sfx.NORMAL.pause();
+      sfx.NORMAL.currentTime = 0;
+      document.getElementById('ringBanner').className = 'banner';
+      updateTestButtons();
+      if (!demoMode) {
+        fetch('/api/demo?status=OFF').catch(() => {});
+        renderEvents();
+        renderChart(Number(document.getElementById('hotIn').value) || 35, Number(document.getElementById('coldIn').value) || 20);
+      }
       refresh();
     }
 
@@ -382,7 +403,18 @@
 
     function testSound(kind) {
       if (!soundEnabled) toggleSound();
-      if (demoMode) fetch('/api/demo?status=' + encodeURIComponent(kind)).catch(() => {});
+      if (demoMode) {
+        demoPinnedStatus = kind;
+        silencedStatus = null;
+        updateTestButtons();
+        fetch('/api/demo?status=' + encodeURIComponent(kind)).catch(() => {});
+        if (kind === 'NORMAL' && prevStatus === 'NORMAL' && soundEnabled) {
+          sfx.NORMAL.currentTime = 0;
+          sfx.NORMAL.play().catch(() => {});
+        }
+        refresh();
+        return;
+      }
       stopLooping();
       sfx.NORMAL.pause(); sfx.NORMAL.currentTime = 0;
       const clip = sfx[kind];
@@ -457,12 +489,20 @@
     }
 
     function nextDemoReading() {
-      demoStep = (demoStep + 1) % 18;
       const hot = Number(document.getElementById('hotIn').value) || 35;
       const cold = Number(document.getElementById('coldIn').value) || 20;
-      const temps = [27.4, 28.9, 31.5, 36.2, 37.1, 36.8, 33.0, 28.2, 24.5, 19.1, 18.2, 18.8, 22.0, 26.4, 27.1, 27.3, 27.0, 26.8];
-      const t = temps[demoStep];
-      const s = t >= hot ? 'HOT' : t <= cold ? 'COLD' : 'NORMAL';
+      let t, s;
+      if (demoPinnedStatus) {
+        s = demoPinnedStatus;
+        t = s === 'HOT' ? Math.max(hot + 2, 37.0)
+          : s === 'COLD' ? Math.min(cold - 2, 18.0)
+          : Number(((hot + cold) / 2).toFixed(1));
+      } else {
+        demoStep = (demoStep + 1) % 18;
+        const temps = [27.4, 28.9, 31.5, 36.2, 37.1, 36.8, 33.0, 28.2, 24.5, 19.1, 18.2, 18.8, 22.0, 26.4, 27.1, 27.3, 27.0, 26.8];
+        t = temps[demoStep];
+        s = t >= hot ? 'HOT' : t <= cold ? 'COLD' : 'NORMAL';
+      }
       if (s !== prevStatus) {
         demoEvents.push({ id: demoEvents.length + 1, status: s, temp: t, ago: 0 });
         if (demoEvents.length > 50) demoEvents.shift();
@@ -471,16 +511,19 @@
     }
 
     async function refresh() {
+      const wasDemo = demoMode;
       try {
         let d;
-        if (demoMode) {
+        if (wasDemo) {
           d = nextDemoReading();
           lastEvents = demoEvents;
         } else {
           d = await (await fetch('/data')).json();
+          if (demoMode !== wasDemo) return;
           if (d.events !== lastEventCount) {
             lastEventCount = d.events;
             const ev = await (await fetch('/events?since=0')).json();
+            if (demoMode !== wasDemo) return;
             lastEvents = ev.events || [];
           }
         }
