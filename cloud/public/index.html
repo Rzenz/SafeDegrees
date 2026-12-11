@@ -167,7 +167,6 @@
       <div class="meta">
         <span>Sensor: <b id="sensorState">--</b></span>
         <span>Range: <b id="rangeState">20–35 °C</b></span>
-        <span>Speaker: <b id="speakerState">--</b></span>
       </div>
     </div>
 
@@ -182,7 +181,10 @@
         </div>
       </div>
       <div class="card">
-        <b>Event History</b>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <b>Event History</b>
+          <button class="icon-btn" onclick="exportHistoryPdf()">Export PDF</button>
+        </div>
         <div class="filter-row">
           <button class="chip active" onclick="setFilter('ALL', this)">All</button>
           <button class="chip" onclick="setFilter('HOT', this)">Hot</button>
@@ -475,6 +477,34 @@
       line.style.stroke = prevStatus === 'HOT' ? 'var(--hot)' : prevStatus === 'COLD' ? 'var(--cold)' : 'var(--ok)';
     }
 
+    function exportHistoryPdf() {
+      const filtered = eventFilter === 'ALL' ? lastEvents : lastEvents.filter(e => e.status === eventFilter);
+      const rows = filtered.slice().reverse().map((e, idx) => {
+        const when = new Date(Date.now() - e.ago).toLocaleString();
+        return `<tr><td>${idx + 1}</td><td><span class="tag ${e.status}">${e.status}</span></td><td>${Number(e.temp).toFixed(1)} °C</td><td>${when}</td></tr>`;
+      }).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b">No events recorded.</td></tr>';
+
+      const w = window.open('', '_blank', 'width=800,height=650');
+      if (!w) { window.print(); return; }
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>SafeDegrees Event History</title><style>
+        body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;margin:28px}
+        h1{font-size:20px;margin:0 0 4px}
+        .sub{font-size:12px;color:#475569;margin-bottom:16px}
+        table{width:100%;border-collapse:collapse;font-size:13px}
+        th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #e2e8f0}
+        th{background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+        .tag{display:inline-block;padding:2px 8px;border-radius:4px;font-weight:700;font-size:11px}
+        .HOT{background:#fee2e2;color:#b91c1c}.COLD{background:#dbeafe;color:#1d4ed8}.NORMAL{background:#dcfce7;color:#15803d}
+      </style></head><body>
+        <h1>SafeDegrees — Recent Event History</h1>
+        <div class="sub">Exported: ${new Date().toLocaleString()} &bull; Filter: ${eventFilter} &bull; Total Events: ${filtered.length}</div>
+        <table><thead><tr><th>#</th><th>Status</th><th>Temperature</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table>
+      </body></html>`);
+      w.document.close();
+      w.focus();
+      setTimeout(() => w.print(), 250);
+    }
+
     function renderEvents() {
       const list = document.getElementById('eventList');
       const filtered = eventFilter === 'ALL' ? lastEvents : lastEvents.filter(e => e.status === eventFilter);
@@ -538,7 +568,6 @@
         badge.className = 'status ' + nextStatus;
         document.getElementById('sensorState').textContent = isLive ? (d.sensor ? 'Connected' : 'Not detected') : 'Offline';
         document.getElementById('rangeState').textContent = `${d.cold}–${d.hot} °C`;
-        document.getElementById('speakerState').textContent = isLive ? (d.speaker ? (d.speakerName || 'Connected') : 'Disconnected') : '--';
         document.getElementById('probeBanner').style.display = (!demoMode && d.online && !d.sensor) ? 'flex' : 'none';
 
         if (!touchedInputs) {
