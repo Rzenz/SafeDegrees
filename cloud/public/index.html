@@ -9,14 +9,14 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <style>
     :root {
-      --bg:#0a0b0d; --card:#14171c; --card2:#0d1014; --border:#232832;
-      --text:#f3f4f6; --muted:#9ca3af; --ok:#4ade80; --hot:#fb7185; --cold:#38bdf8; --accent:#2563eb;
-      --shadow:0 12px 32px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.35);
+      --bg:#0a0b0d; --card:#131518; --card2:#1c1f23; --border:rgba(255,255,255,.08);
+      --text:#f2f3f5; --muted:rgba(242,243,245,.72); --ok:#4ade9b; --hot:#ff6b4a; --cold:#6cc4ff; --accent:#5b9dff;
+      --shadow:0 14px 36px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
     }
     body.light {
-      --bg:#f3f5f8; --card:#ffffff; --card2:#f8fafc; --border:#e2e8f0;
-      --text:#0f172a; --muted:#64748b; --ok:#16a34a; --hot:#e11d48; --cold:#0284c7; --accent:#2563eb;
-      --shadow:0 10px 28px rgba(15,23,42,.08), 0 2px 6px rgba(15,23,42,.04);
+      --bg:#f2f4f7; --card:#ffffff; --card2:#e9ecf1; --border:rgba(16,20,24,.09);
+      --text:#101418; --muted:rgba(16,20,24,.78); --ok:#0b7f52; --hot:#c93f22; --cold:#1a72bf; --accent:#2f66e0;
+      --shadow:0 10px 28px rgba(52,67,92,.1), inset 0 1px 0 rgba(255,255,255,.8);
     }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:28px 20px 48px; min-height:100vh; transition:background .2s,color .2s; }
@@ -73,12 +73,15 @@
     .silence-btn { background:#dc2626; color:#fff; border:none; border-radius:8px; padding:7px 14px; font-weight:700; cursor:pointer; transition:transform .15s ease, background .15s ease; }
     .silence-btn:hover { background:#b91c1c; transform:translateY(-1px); }
     .gauge-wrap { display:flex; flex-direction:column; align-items:center; padding:22px 18px 18px; }
-    .gauge-svg { width:240px; height:150px; overflow:visible; }
-    .temp { font-size:52px; font-weight:800; letter-spacing:-.03em; line-height:1; margin-top:-24px; }
-    .status { display:inline-block; margin-top:10px; padding:5px 15px; border-radius:999px; font-weight:700; font-size:13px; }
-    .status.NORMAL { background:rgba(74,222,128,.15); color:var(--ok); }
-    .status.HOT { background:rgba(251,113,133,.18); color:var(--hot); }
-    .status.COLD { background:rgba(56,189,248,.18); color:var(--cold); }
+    .dial-box { position:relative; width:260px; height:242px; display:flex; align-items:center; justify-content:center; }
+    .gauge-svg { width:260px; height:242px; overflow:visible; }
+    .dial-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; padding-top:8px; }
+    .temp { font-size:46px; font-weight:800; letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; }
+    .dial-cap { font-size:11.5px; color:var(--muted); margin-top:8px; text-align:center; }
+    .status { display:inline-block; margin-top:8px; padding:4px 13px; border-radius:999px; font-weight:700; font-size:12px; letter-spacing:.03em; }
+    .status.NORMAL { background:rgba(74,222,155,.16); color:var(--ok); border:1px solid rgba(74,222,155,.32); }
+    .status.HOT { background:rgba(255,107,74,.18); color:var(--hot); border:1px solid rgba(255,107,74,.38); }
+    .status.COLD { background:rgba(108,196,255,.18); color:var(--cold); border:1px solid rgba(108,196,255,.38); }
     .meta { display:flex; justify-content:space-around; width:100%; margin:16px 0 12px; padding:14px 8px 2px; border-top:1px solid var(--border); font-size:13px; color:var(--muted); gap:10px 16px; flex-wrap:wrap; }
     .tabs { display:flex; gap:6px; }
     .tab { flex:1; padding:9px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--muted); font-weight:700; font-size:13px; cursor:pointer; transition:transform .15s ease, background .15s ease, border-color .15s ease, color .15s ease; }
@@ -103,9 +106,27 @@
     .chart-box { width:100%; height:130px; margin-top:10px; background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:8px; }
     .muted { color:var(--muted); font-size:13px; }
     .hidden { display:none; }
+    #fxCanvas { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:9999; opacity:0; transition:opacity .45s ease; }
+    body.fx-hot #fxCanvas, body.fx-cold #fxCanvas { opacity:1; }
+    body.fx-hot::after, body.fx-cold::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:9998; transition:opacity .45s ease; }
+    body.fx-hot::after {
+      background:radial-gradient(ellipse at 50% 110%, rgba(255,90,20,.42) 0%, rgba(220,38,38,.18) 42%, transparent 74%),
+                 inset 0 0 90px rgba(239,68,68,.38);
+      animation:ablazePulse 1.4s ease-in-out infinite alternate;
+    }
+    body.fx-cold::after {
+      background:radial-gradient(ellipse at 50% 0%, rgba(186,230,253,.26) 0%, rgba(56,189,248,.16) 45%, transparent 78%),
+                 inset 0 0 95px rgba(125,211,252,.42);
+      animation:blizzardPulse 2.2s ease-in-out infinite alternate;
+    }
+    body.fx-hot .card { border-color:rgba(251,113,133,.45); box-shadow:0 12px 32px rgba(239,68,68,.22); }
+    body.fx-cold .card { border-color:rgba(56,189,248,.45); box-shadow:0 12px 32px rgba(56,189,248,.22); }
+    @keyframes ablazePulse { from { opacity:.72; } to { opacity:1; } }
+    @keyframes blizzardPulse { from { opacity:.68; } to { opacity:1; } }
   </style>
 </head>
 <body>
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
   <div class="page">
   <div class="layout">
     <aside class="side side-left">
@@ -152,12 +173,26 @@
     </div>
 
     <div id="tab-home" class="card gauge-wrap">
-      <svg class="gauge-svg" viewBox="0 0 240 140">
-        <path d="M 25 125 A 95 95 0 0 1 215 125" fill="none" stroke="var(--border)" stroke-width="14" stroke-linecap="round"/>
-        <path id="gaugeArc" d="M 25 125 A 95 95 0 0 1 215 125" fill="none" stroke="var(--ok)" stroke-width="14" stroke-linecap="round" stroke-dasharray="298" stroke-dashoffset="298"/>
-      </svg>
-      <div id="temp" class="temp">--.- °C</div>
-      <div id="statusBadge" class="status NORMAL">NORMAL</div>
+      <div class="dial-box">
+        <svg class="gauge-svg" viewBox="0 0 260 242">
+          <defs>
+            <radialGradient id="dialGlow" cx="50%" cy="50%" r="50%">
+              <stop id="dialGlowStop" offset="0%" stop-color="var(--ok)" stop-opacity="0.22"/>
+              <stop offset="70%" stop-color="var(--ok)" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="130" cy="126" r="106" fill="url(#dialGlow)"/>
+          <circle cx="130" cy="126" r="96" fill="var(--card2)" stroke="var(--border)" stroke-width="1.5"/>
+          <g id="dialTicks"></g>
+          <text id="gaugeColdLbl" x="54" y="218" text-anchor="middle" fill="var(--cold)" font-size="10.5" font-weight="700">COLD ≤20°</text>
+          <text id="gaugeHotLbl" x="206" y="218" text-anchor="middle" fill="var(--hot)" font-size="10.5" font-weight="700">HOT ≥35°</text>
+        </svg>
+        <div class="dial-center">
+          <div id="temp" class="temp">--.- °C</div>
+          <div id="statusBadge" class="status NORMAL">NORMAL</div>
+          <div id="dialCap" class="dial-cap">Within your alarm range</div>
+        </div>
+      </div>
       <div id="testRow" class="test-row" style="display:none">
         <button class="icon-btn" data-test="HOT" onclick="testSound('HOT')">Test Hot</button>
         <button class="icon-btn" data-test="COLD" onclick="testSound('COLD')">Test Cold</button>
@@ -449,16 +484,76 @@
       }
     }
 
-    function updateGauge(temp, status) {
-      const arc = document.getElementById('gaugeArc');
-      const color = status === 'HOT' ? 'var(--hot)' : status === 'COLD' ? 'var(--cold)' : 'var(--ok)';
-      arc.style.stroke = color;
+    function lerpColor(a, b, t) {
+      const k = Math.max(0, Math.min(1, t));
+      return `rgb(${Math.round(a[0] + (b[0] - a[0]) * k)},${Math.round(a[1] + (b[1] - a[1]) * k)},${Math.round(a[2] + (b[2] - a[2]) * k)})`;
+    }
+
+    function smoothStep(e0, e1, x) {
+      const t = Math.max(0, Math.min(1, (x - e0) / Math.max(0.001, e1 - e0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function updateGauge(temp, status, hot = 35, cold = 20) {
+      const light = document.body.classList.contains('light');
+      const cCold = light ? [26, 114, 191] : [108, 196, 255];
+      const cNorm = light ? [11, 127, 82] : [74, 222, 155];
+      const cHot  = light ? [201, 63, 34] : [255, 107, 74];
+      const cOff  = light ? [217, 221, 227] : [42, 46, 52];
+
+      const statusCol = status === 'HOT' ? 'var(--hot)' : status === 'COLD' ? 'var(--cold)' : 'var(--ok)';
+      document.getElementById('dialGlowStop').setAttribute('stop-color', statusCol);
+      document.getElementById('gaugeColdLbl').textContent = `COLD ≤${Math.round(cold)}°`;
+      document.getElementById('gaugeHotLbl').textContent = `HOT ≥${Math.round(hot)}°`;
+
+      const cap = document.getElementById('dialCap');
       if (typeof temp !== 'number') {
-        arc.style.strokeDashoffset = 298;
-        return;
+        cap.textContent = 'No live reading';
+      } else if (status === 'HOT') {
+        cap.textContent = `At or above ${Math.round(hot)}° · alarm on`;
+      } else if (status === 'COLD') {
+        cap.textContent = `At or below ${Math.round(cold)}° · alarm on`;
+      } else {
+        cap.textContent = 'Within your alarm range';
       }
-      const pct = Math.max(0, Math.min(1, (temp - 0) / 50));
-      arc.style.strokeDashoffset = (298 * (1 - pct)).toFixed(1);
+
+      // Match Flutter _DialLivePainter: 270° arc from 135° to 405°, scale [cold - 10, hot + 10]
+      const lo = cold - 10;
+      const hi = hot + 10;
+      const n = 45;
+      const step = (hi - lo) / (n - 1);
+      const hasVal = typeof temp === 'number';
+      const focusF = hasVal ? Math.max(0, Math.min(1, (temp - lo) / Math.max(1, hi - lo))) : 0;
+
+      const g = document.getElementById('dialTicks');
+      let svg = '';
+      for (let i = 0; i < n; i++) {
+        const f = i / (n - 1);
+        const t = lo + step * i;
+        const a = Math.PI * 0.75 + Math.PI * 1.5 * f;
+        const toN = smoothStep(cold - 1.5, cold + 1.5, t);
+        const toH = smoothStep(hot - 1.5, hot + 1.5, t);
+        const base = toH > 0
+          ? [cNorm[0] + (cHot[0] - cNorm[0]) * toH, cNorm[1] + (cHot[1] - cNorm[1]) * toH, cNorm[2] + (cHot[2] - cNorm[2]) * toH]
+          : [cCold[0] + (cNorm[0] - cCold[0]) * toN, cCold[1] + (cNorm[1] - cCold[1]) * toN, cCold[2] + (cNorm[2] - cCold[2]) * toN];
+
+        const on = hasVal ? Math.max(0, Math.min(1, (temp - t) / step + 0.5)) : 0;
+        const d = (f - focusF) * (n - 1) / 1.2;
+        const near = hasVal ? Math.exp(-d * d) : 0;
+        const lit = Math.max(on, near);
+        const dimBase = [cOff[0] + (base[0] - cOff[0]) * 0.35, cOff[1] + (base[1] - cOff[1]) * 0.35, cOff[2] + (base[2] - cOff[2]) * 0.35];
+        const col = lerpColor(dimBase, base, lit);
+
+        const rIn = 84 - 4 * near;
+        const rOut = 102;
+        const x1 = (130 + Math.cos(a) * rIn).toFixed(1);
+        const y1 = (126 + Math.sin(a) * rIn).toFixed(1);
+        const x2 = (130 + Math.cos(a) * rOut).toFixed(1);
+        const y2 = (126 + Math.sin(a) * rOut).toFixed(1);
+        const w = (2.6 * (1 + 0.35 * near)).toFixed(2);
+        svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+      }
+      g.innerHTML = svg;
     }
 
     function renderChart(hot, cold) {
@@ -578,10 +673,11 @@
           historyPts.push(d.temperature);
           if (historyPts.length > 60) historyPts.shift();
         }
-        updateGauge(showTemp ? d.temperature : null, nextStatus);
+        updateGauge(showTemp ? d.temperature : null, nextStatus, d.hot, d.cold);
         renderChart(d.hot, d.cold);
         renderEvents();
         syncAudio(prevStatus, nextStatus);
+        updateWeatherFx(nextStatus);
         prevStatus = nextStatus;
       } catch (_) {}
     }
@@ -596,10 +692,108 @@
       refresh();
     }
 
+    const fxCanvas = document.getElementById('fxCanvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let fxMode = 'NORMAL';
+    let fxParticles = [];
+    let fxRaf = 0;
+
+    function resizeFx() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeFx);
+    resizeFx();
+
+    function spawnFxParticle(mode, randomPos) {
+      const w = fxCanvas.width || 1280;
+      const h = fxCanvas.height || 720;
+      if (mode === 'HOT') {
+        const isFlame = Math.random() < 0.35;
+        return {
+          x: Math.random() * w,
+          y: randomPos ? Math.random() * h : h + Math.random() * 40,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: -(2.2 + Math.random() * 4.2),
+          r: isFlame ? (10 + Math.random() * 18) : (2 + Math.random() * 4.5),
+          alpha: 0.45 + Math.random() * 0.55,
+          life: Math.random() * Math.PI * 2,
+          isFlame
+        };
+      }
+      return {
+        x: randomPos ? Math.random() * w : (Math.random() < 0.7 ? Math.random() * w : -20),
+        y: randomPos ? Math.random() * h : -15,
+        vx: 2.2 + Math.random() * 3.8,
+        vy: 2.4 + Math.random() * 3.8,
+        r: 1.8 + Math.random() * 4.2,
+        alpha: 0.4 + Math.random() * 0.55,
+        life: Math.random() * Math.PI * 2
+      };
+    }
+
+    function stepFx() {
+      const w = fxCanvas.width;
+      const h = fxCanvas.height;
+      fxCtx.clearRect(0, 0, w, h);
+      if (fxMode === 'NORMAL') { fxRaf = 0; return; }
+
+      for (let i = 0; i < fxParticles.length; i++) {
+        const p = fxParticles[i];
+        p.life += 0.08;
+        if (fxMode === 'HOT') {
+          p.x += p.vx + Math.sin(p.life) * 0.9;
+          p.y += p.vy;
+          const fade = Math.max(0, Math.min(1, p.y / h));
+          if (p.isFlame) {
+            const g = fxCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+            g.addColorStop(0, `rgba(255,235,120,${(p.alpha * fade * 0.65).toFixed(2)})`);
+            g.addColorStop(0.45, `rgba(255,105,20,${(p.alpha * fade * 0.45).toFixed(2)})`);
+            g.addColorStop(1, 'rgba(220,38,38,0)');
+            fxCtx.fillStyle = g;
+            fxCtx.beginPath();
+            fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            fxCtx.fill();
+          } else {
+            fxCtx.fillStyle = `rgba(255,${Math.floor(140 + Math.random() * 90)},40,${(p.alpha * fade).toFixed(2)})`;
+            fxCtx.beginPath();
+            fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            fxCtx.fill();
+          }
+          if (p.y < -30) fxParticles[i] = spawnFxParticle('HOT', false);
+        } else {
+          p.x += p.vx + Math.sin(p.life) * 0.8;
+          p.y += p.vy;
+          fxCtx.fillStyle = `rgba(224,242,254,${p.alpha.toFixed(2)})`;
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          fxCtx.fill();
+          if (p.y > h + 20 || p.x > w + 20) fxParticles[i] = spawnFxParticle('COLD', false);
+        }
+      }
+      fxRaf = requestAnimationFrame(stepFx);
+    }
+
+    function updateWeatherFx(status) {
+      const next = (status === 'HOT' || status === 'COLD') ? status : 'NORMAL';
+      if (next === fxMode) return;
+      fxMode = next;
+      document.body.classList.toggle('fx-hot', next === 'HOT');
+      document.body.classList.toggle('fx-cold', next === 'COLD');
+      if (next === 'NORMAL') {
+        fxParticles = [];
+        return;
+      }
+      const count = next === 'HOT' ? 85 : 120;
+      fxParticles = Array.from({ length: count }, () => spawnFxParticle(next, true));
+      if (!fxRaf) fxRaf = requestAnimationFrame(stepFx);
+    }
+
     async function pollLoop() {
       await refresh();
       setTimeout(pollLoop, 50);
     }
+    updateGauge(null, 'NORMAL', 35, 20);
     pollLoop();
   </script>
 </body>
