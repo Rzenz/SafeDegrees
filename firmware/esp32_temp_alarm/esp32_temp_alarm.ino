@@ -884,13 +884,13 @@ void loop() {
 
   static unsigned long lastRead = 0;
   static Status lastPushedStatus = NORMAL;
-  if (millis() - lastRead >= 250) {          // every 250 ms (10-bit needs ~187 ms)
+  if (millis() - lastRead >= 50) {          // every 50 ms
     lastRead = millis();
     readSensor();
   }
 
   static unsigned long lastCloudPush = 0;
-  if (status != lastPushedStatus || millis() - lastCloudPush >= 300) {
+  if (status != lastPushedStatus || millis() - lastCloudPush >= 50) {
     lastCloudPush = millis();
     lastPushedStatus = status;
     pushToCloud();

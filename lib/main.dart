@@ -1069,7 +1069,7 @@ class Monitor extends ChangeNotifier {
   Monitor(this.db, {bool demo = false}) : _startDemo = demo;
 
   static const maxSamples = 60;
-  static const pollEvery = Duration(seconds: 2);
+  static const pollEvery = Duration(milliseconds: 50);
 
   final EventDb db;
   final bool _startDemo;
